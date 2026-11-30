@@ -5,6 +5,7 @@ export interface ClockOutReminderEmailParams {
   to: string;
   visitorName: string;
   checkInTimeLabel: string;
+  checkOutToken?: string;
 }
 
 class EmailService {
@@ -25,7 +26,10 @@ class EmailService {
   }
 
   async sendClockOutReminder(params: ClockOutReminderEmailParams): Promise<{ delivered: boolean; mode: 'smtp' | 'console' }> {
-    const clockOutUrl = `${env.APP_PUBLIC_URL.replace(/\/$/, '')}/check-in?mode=clock-out`;
+    const baseUrl = env.APP_PUBLIC_URL.replace(/\/$/, '');
+    const clockOutUrl = params.checkOutToken
+      ? `${baseUrl}/check-in?mode=clock-out&token=${encodeURIComponent(params.checkOutToken)}`
+      : `${baseUrl}/check-in?mode=clock-out`;
     const subject = `Clock-Out Reminder — ${env.WORKSPACE_NAME}`;
     const text = [
       `Hello ${params.visitorName},`,
@@ -61,11 +65,11 @@ class EmailService {
     const transporter = this.getTransporter();
     if (!transporter) {
       if (env.NODE_ENV !== 'test') {
-        console.info(
-          `[EmailService:dev-fallback] To: ${params.to} | Subject: ${subject} | Body: "Still not done visiting, do not forget to clock out for today."`,
+        console.warn(
+          `[EmailService] SMTP credentials (SMTP_HOST, SMTP_USER, SMTP_PASS) are not configured — real email was NOT sent to ${params.to}. Add SMTP settings to apps/api/.env to send live emails.`,
         );
       }
-      return { delivered: true, mode: 'console' };
+      return { delivered: false, mode: 'console' };
     }
 
     await transporter.sendMail({

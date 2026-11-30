@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, Clock, Calendar, History, UserCheck } from 'lucide-react';
@@ -12,6 +12,7 @@ type Mode =
   | 'clock-in'
   | 'clock-out-lookup'
   | 'clock-out-confirm'
+  | 'auto-clocking-out'
   | 'success';
 
 interface LookupData {
@@ -35,9 +36,15 @@ function CheckInFlow() {
   const searchParams = useSearchParams();
   const modeParam = searchParams.get('mode');
   const hostParam = searchParams.get('host') || '';
+  const emailClockOutToken = searchParams.get('token') || '';
+  const autoClockOutTriggeredRef = useRef(false);
 
   const [mode, setMode] = useState<Mode>(
-    modeParam === 'clock-out' || modeParam === 'returning' ? 'clock-out-lookup' : 'clock-in',
+    emailClockOutToken
+      ? 'auto-clocking-out'
+      : modeParam === 'clock-out' || modeParam === 'returning'
+      ? 'clock-out-lookup'
+      : 'clock-in',
   );
   const [loading, setLoading] = useState(false);
   const [registeringDashboard, setRegisteringDashboard] = useState(false);
@@ -75,6 +82,50 @@ function CheckInFlow() {
   }, [router]);
 
   useEffect(() => {
+    if (emailClockOutToken) {
+      if (autoClockOutTriggeredRef.current) return;
+      autoClockOutTriggeredRef.current = true;
+      setMode('auto-clocking-out');
+      setErrorMessage(null);
+
+      apiClient<any>('/api/v1/public/attendance/check-out', {
+        method: 'POST',
+        body: JSON.stringify({ actionToken: emailClockOutToken }),
+      })
+        .then((res) => {
+          const now = new Date(res.data?.checkOut || Date.now());
+          setSuccessInfo({
+            title: `Done! You have clocked out of ${HUB_NAME}`,
+            reminder: 'Thank you for visiting today. Please make sure you clock in on your next visit.',
+            dayLabel: formatDayAndDate(now, { longMonth: true }),
+            timestamp: formatTime(now),
+            status: 'CHECKED_OUT',
+          });
+          setMode('success');
+        })
+        .catch((err: any) => {
+          const msg = String(err?.message || '');
+          // If they already clocked out earlier and clicked the link again, still show a clean Done screen
+          if (msg.toLowerCase().includes('no active visit session')) {
+            const now = new Date();
+            setSuccessInfo({
+              title: `Done! You are already clocked out of ${HUB_NAME}`,
+              reminder: 'Thank you for visiting today. Please make sure you clock in on your next visit.',
+              dayLabel: formatDayAndDate(now, { longMonth: true }),
+              timestamp: formatTime(now),
+              status: 'CHECKED_OUT',
+            });
+            setMode('success');
+          } else {
+            setErrorMessage(
+              'This clock-out link has expired. Enter your email or phone number below to clock out.',
+            );
+            setMode('clock-out-lookup');
+          }
+        });
+      return;
+    }
+
     if (hostParam) {
       setHostName(hostParam);
     }
@@ -84,7 +135,7 @@ function CheckInFlow() {
     } else {
       setMode('clock-in');
     }
-  }, [modeParam, hostParam]);
+  }, [modeParam, hostParam, emailClockOutToken]);
 
   // Always reset scroll to top on screen transitions so the full DAIH header is immediately visible on mobile
   useEffect(() => {
@@ -342,6 +393,17 @@ function CheckInFlow() {
             {errorMessage && (
               <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs sm:text-sm">
                 {errorMessage}
+              </div>
+            )}
+
+            {/* 0. AUTOMATIC 1-CLICK CLOCK OUT FROM EMAIL LINK */}
+            {mode === 'auto-clocking-out' && (
+              <div className="py-10 text-center space-y-3">
+                <div className="w-10 h-10 border-4 border-[#34526E] border-t-transparent rounded-full animate-spin mx-auto" />
+                <div className="text-base font-semibold text-[#111827]">
+                  Clocking you out...
+                </div>
+                <p className="text-xs text-[#6B7A8C]">Please wait a moment.</p>
               </div>
             )}
 

@@ -148,7 +148,7 @@ describe('Public Arrival Clock-In, >3-Day Visit History Dashboard & 30-Minute Em
 
     const sendSpy = vi
       .spyOn(emailService, 'sendClockOutReminder')
-      .mockResolvedValue({ delivered: true, mode: 'console' });
+      .mockResolvedValue({ delivered: true, mode: 'smtp' });
     const updateSpy = vi
       .spyOn(prisma.attendance, 'update')
       .mockResolvedValue({} as any);
@@ -157,11 +157,37 @@ describe('Public Arrival Clock-In, >3-Day Visit History Dashboard & 30-Minute Em
 
     expect(sent).toBe(1);
     expect(sendSpy).toHaveBeenCalledTimes(1);
-    expect(sendSpy.mock.calls[0][0].to).toBe('tunde@example.com');
-    expect(sendSpy.mock.calls[0][0].visitorName).toBe('Tunde Bakare');
+    const emailPayload = sendSpy.mock.calls[0][0];
+    expect(emailPayload.to).toBe('tunde@example.com');
+    expect(emailPayload.visitorName).toBe('Tunde Bakare');
+    expect(emailPayload.checkOutToken).toBeTruthy();
     expect(updateSpy).toHaveBeenCalledWith({
       where: { id: 'att-remind-1' },
       data: { reminderSentAt: now },
     });
+
+    // Clicking the email link posts that checkOutToken directly and clocks out with zero extra input
+    const closedAttendance = {
+      id: 'att-remind-1',
+      visitorId: 'vis-remind-1',
+      hostName: 'Co-working',
+      checkIn: fortyMinutesAgo,
+      checkOut: now,
+      reminderSentAt: now,
+      createdAt: fortyMinutesAgo,
+      updatedAt: now,
+    };
+    vi.spyOn(attendanceRepository, 'findActiveByVisitorId').mockResolvedValue({
+      ...closedAttendance,
+      checkOut: null,
+    });
+    vi.spyOn(attendanceRepository, 'closeSession').mockResolvedValue(closedAttendance);
+
+    const directClockOutRes = await request(app)
+      .post('/api/v1/public/attendance/check-out')
+      .send({ actionToken: emailPayload.checkOutToken });
+
+    expect(directClockOutRes.status).toBe(200);
+    expect(directClockOutRes.body.data.status).toBe('CHECKED_OUT');
   });
 });

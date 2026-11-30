@@ -1,15 +1,18 @@
 import { prisma } from '../../shared/db/prisma.js';
 import { getDayBounds } from '../../shared/utils/time.js';
+import { signLookupToken } from '../../shared/utils/crypto.js';
 import { env } from '../../config/env.js';
 import { emailService } from '../../shared/services/email.service.js';
 
 const REMINDER_AFTER_MINUTES = 30;
 const POLL_INTERVAL_MS = 60_000;
+const EMAIL_CHECKOUT_TOKEN_TTL_SECONDS = 24 * 60 * 60; // Valid all day for 1-click email clock-out
+const warnedUnconfiguredSessions = new Set<string>();
 
 /**
  * Finds open attendance sessions from today where the visitor clocked in >= 30 minutes ago,
  * has an email address on file, and hasn't been sent a reminder for this session yet.
- * Sends the reminder email and marks reminderSentAt so each session is alerted once.
+ * Sends the reminder email and marks reminderSentAt only when actually delivered via SMTP.
  */
 export async function processClockOutReminders(now = new Date()): Promise<number> {
   const { startOfDay } = getDayBounds(now, env.WORKSPACE_TIMEZONE);
@@ -52,17 +55,36 @@ export async function processClockOutReminders(now = new Date()): Promise<number
     }).format(session.checkIn);
 
     try {
-      await emailService.sendClockOutReminder({
+      const checkOutToken = signLookupToken(
+        {
+          visitorId: session.visitor.id,
+          confirmed: true,
+          scope: 'CHECK_OUT_ONLY',
+        },
+        env.JWT_ACCESS_SECRET,
+        EMAIL_CHECKOUT_TOKEN_TTL_SECONDS,
+      );
+
+      const result = await emailService.sendClockOutReminder({
         to: email,
         visitorName: session.visitor.fullName,
         checkInTimeLabel,
+        checkOutToken,
       });
+
+      if (!result.delivered) {
+        if (!warnedUnconfiguredSessions.has(session.id)) {
+          warnedUnconfiguredSessions.add(session.id);
+        }
+        continue;
+      }
 
       await prisma.attendance.update({
         where: { id: session.id },
         data: { reminderSentAt: now },
       });
 
+      warnedUnconfiguredSessions.delete(session.id);
       sentCount += 1;
     } catch (err) {
       console.error(`Failed to send 30-min clock-out reminder for attendance ${session.id}:`, err);
