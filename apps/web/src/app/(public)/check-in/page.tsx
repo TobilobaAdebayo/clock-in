@@ -3,7 +3,7 @@
 import React, { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, Clock, Calendar, History, Mail, UserCheck } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, Calendar, History, UserCheck } from 'lucide-react';
 import { apiClient } from '../../../lib/api-client';
 import { formatDayAndDate, formatTime } from '../../../lib/format-date';
 import { Button, Input } from '../../../components/ui';
@@ -52,6 +52,7 @@ function CheckInFlow() {
   // Clock-Out Lookup State (Email or Phone Number)
   const [lookupIdentifier, setLookupIdentifier] = useState('');
   const [lookupResult, setLookupResult] = useState<LookupData | null>(null);
+  const [alreadyClockedInNotice, setAlreadyClockedInNotice] = useState<string | null>(null);
 
   // Full-Screen Welcome / Clock-Out Confirmation State
   const [successInfo, setSuccessInfo] = useState<{
@@ -77,6 +78,7 @@ function CheckInFlow() {
     if (hostParam) {
       setHostName(hostParam);
     }
+    setAlreadyClockedInNotice(null);
     if (modeParam === 'clock-out' || modeParam === 'returning') {
       setMode('clock-out-lookup');
     } else {
@@ -164,20 +166,26 @@ function CheckInFlow() {
 
       const data = res.data!;
 
-      // If this visitor is already clocked in today, take them straight to Clock Out
+      // If this visitor is already clocked in today, prevent double clock-in and take them straight to Clock Out
       if (data.alreadyClockedIn && data.checkOutToken) {
         setLookupResult(data);
+        setAlreadyClockedInNotice(
+          'You are already clocked in for today. Please clock out before starting a new visit.',
+        );
         setMode('clock-out-confirm');
         return;
       }
 
-      const now = new Date(data.attendance?.checkIn || Date.now());
+      const checkInIso = data.attendance?.checkIn || new Date().toISOString();
+      const now = new Date(checkInIso);
       const visitorData = data.visitor || {};
+
+      setAlreadyClockedInNotice(null);
 
       setSuccessInfo({
         title: `Done! Welcome to ${HUB_NAME}`,
         reminder:
-          'Please remember to clock out before leaving. If you are still clocked in after 30 minutes, we will send a reminder to your email.',
+          'Please make sure you always clock in whenever you arrive and remember that you must clock out before leaving.',
         dayLabel: formatDayAndDate(now, { longMonth: true }),
         timestamp: formatTime(now),
         status: 'CHECKED_IN',
@@ -234,6 +242,7 @@ function CheckInFlow() {
         body: JSON.stringify({ actionToken: lookupResult?.checkOutToken }),
       });
 
+      setAlreadyClockedInNotice(null);
       const now = new Date(res.data?.checkOut || Date.now());
 
       setSuccessInfo({
@@ -400,13 +409,6 @@ function CheckInFlow() {
                   onChange={(e) => setPhoneNumber(e.target.value)}
                 />
 
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E6ECF2] text-xs text-[#475569] flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-[#34526E] flex-shrink-0" />
-                  <span>
-                    We will send a clock-out reminder to your email if you are still signed in after 30 minutes.
-                  </span>
-                </div>
-
                 <div className="flex items-center justify-end gap-2.5 pt-1.5 border-t border-[#E6ECF2]">
                   <Button
                     type="button"
@@ -451,18 +453,12 @@ function CheckInFlow() {
                   </Button>
                 </div>
 
-                <div className="pt-3.5 border-t border-[#E6ECF2] flex flex-col sm:flex-row items-center justify-between gap-2 text-center">
+                <div className="pt-3.5 border-t border-[#E6ECF2] text-center">
                   <Link
                     href="/"
                     className="text-sm font-semibold text-[#34526E] hover:text-[#1E3A54] underline underline-offset-4 transition"
                   >
                     Arriving now? Clock In
-                  </Link>
-                  <Link
-                    href="/my-visits"
-                    className="text-sm font-semibold text-[#34526E] hover:text-[#1E3A54] underline underline-offset-4 transition"
-                  >
-                    My Visit History
                   </Link>
                 </div>
               </form>
@@ -471,6 +467,12 @@ function CheckInFlow() {
             {/* 3. DIRECT 1-TAP CLOCK OUT CONFIRMATION (SHOWS FULL NAME, PHONE MASKED) */}
             {mode === 'clock-out-confirm' && lookupResult && (
               <div className="space-y-5 text-center py-2 sm:py-5">
+                {alreadyClockedInNotice && (
+                  <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-medium text-left">
+                    {alreadyClockedInNotice}
+                  </div>
+                )}
+
                 <div className="p-5 sm:p-8 rounded-2xl bg-[#EEF3F7] border border-[#DCE6EE] space-y-2.5 sm:space-y-3">
                   <div className="text-xs font-semibold uppercase tracking-[0.08em] text-[#34526E]">
                     CURRENTLY CLOCKED IN TODAY

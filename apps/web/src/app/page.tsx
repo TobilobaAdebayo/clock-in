@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, History, LogOut } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Button, Input } from '../components/ui';
 
 const HUB_NAME = 'Dare Adeboye Innovation Hub';
@@ -31,7 +30,7 @@ export default function HomePage() {
         />
       </section>
 
-      {/* Right Side: First Question ("Who are you here to see?") + Clock Out & Visit History Links */}
+      {/* Right Side: First Question ("Who are you here to see?") — pure server-checked flow */}
       <section className="flex-1 flex flex-col justify-between px-4 py-4 sm:px-10 sm:py-10 lg:px-16 lg:py-14 bg-[#F7F9FB]">
         <header className="flex items-center gap-2.5 sm:gap-3">
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#34526E] text-white flex items-center justify-center font-bold text-sm flex-shrink-0">
@@ -58,7 +57,7 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#E6ECF2] p-4 sm:p-7 space-y-4 shadow-xs">
+          <div className="bg-white rounded-2xl border border-[#E6ECF2] p-4 sm:p-7 shadow-xs">
             <form onSubmit={handleContinue} className="space-y-3.5">
               <Input
                 label="Who are you here to see?"
@@ -79,24 +78,6 @@ export default function HomePage() {
                 <ArrowRight className="w-5 h-5 flex-shrink-0" />
               </Button>
             </form>
-
-            <div className="pt-3 border-t border-[#E6ECF2] flex flex-col sm:flex-row items-center justify-between gap-2 text-center">
-              <Link
-                href="/check-in?mode=clock-out"
-                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-2 text-sm font-semibold text-amber-700 hover:text-amber-800 underline underline-offset-4 transition"
-              >
-                <LogOut className="w-4 h-4 flex-shrink-0" />
-                <span>Clock Out</span>
-              </Link>
-
-              <Link
-                href="/my-visits"
-                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-2 text-sm font-semibold text-[#34526E] hover:text-[#1E3A54] underline underline-offset-4 transition"
-              >
-                <History className="w-4 h-4 flex-shrink-0" />
-                <span>My Visit History</span>
-              </Link>
-            </div>
           </div>
         </div>
 
