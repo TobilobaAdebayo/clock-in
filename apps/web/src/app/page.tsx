@@ -1,9 +1,56 @@
+'use client';
+
+import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
+import { apiClient } from '../lib/api-client';
+import { Button, Input } from '../components/ui';
 
 const HUB_NAME = 'Dare Adeboye Innovation Hub';
+const LANDING_LOOKUP_STORAGE_KEY = 'daih_landing_lookup_result';
 
 export default function HomePage() {
+  const router = useRouter();
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const handleRegisteredLookup = async (e: React.SyntheticEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const trimmed = phoneNumber.trim();
+    if (!trimmed) return;
+
+    setErrorMessage(null);
+    setLoading(true);
+
+    try {
+      const res = await apiClient<any>('/api/v1/public/visitors/lookup', {
+        method: 'POST',
+        body: JSON.stringify({ phoneNumber: trimmed }),
+      });
+
+      if (typeof window !== 'undefined' && res.data) {
+        window.sessionStorage.setItem(
+          LANDING_LOOKUP_STORAGE_KEY,
+          JSON.stringify({ ...res.data, fromLanding: true }),
+        );
+      }
+
+      router.push('/check-in?mode=returning');
+    } catch (err: any) {
+      setErrorMessage(
+        err.message || 'No registered visitor found with this phone number. Please register below.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const newVisitorHref = phoneNumber.trim()
+    ? `/check-in?mode=new&phone=${encodeURIComponent(phoneNumber.trim())}`
+    : '/check-in?mode=new';
+
   return (
     <main className="min-h-[100dvh] w-full bg-[#F7F9FB] flex flex-col lg:grid lg:grid-cols-2 overflow-x-hidden">
       {/* Left Side: Clean Workspace Hero Image (no text overlay) */}
@@ -43,18 +90,42 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#E6ECF2] p-4 sm:p-8 space-y-3.5 sm:space-y-5 shadow-xs">
-            <Link
-              href="/check-in?mode=returning"
-              className="w-full min-h-[50px] sm:min-h-[54px] px-5 sm:px-6 py-3 sm:py-3.5 rounded-xl bg-[#34526E] hover:bg-[#294259] active:scale-[0.99] text-white font-semibold text-base transition flex items-center justify-center gap-2.5 shadow-sm"
-            >
-              <span>For registered users</span>
-              <ArrowRight className="w-5 h-5 flex-shrink-0" />
-            </Link>
+          <div className="bg-white rounded-2xl border border-[#E6ECF2] p-4 sm:p-7 space-y-4 shadow-xs">
+            <form onSubmit={handleRegisteredLookup} className="space-y-3.5">
+              <Input
+                label="Phone Number (For registered users)"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                required
+                placeholder="e.g. 0803 123 4567"
+                value={phoneNumber}
+                onChange={(e) => {
+                  setPhoneNumber(e.target.value);
+                  if (errorMessage) setErrorMessage(null);
+                }}
+              />
 
-            <div className="pt-1 sm:pt-2 text-center">
+              {errorMessage && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs sm:text-sm">
+                  {errorMessage}
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                isLoading={loading}
+                size="lg"
+                className="w-full min-h-[50px] sm:min-h-[52px]"
+              >
+                <span>{loading ? 'Checking...' : 'Continue'}</span>
+                {!loading && <ArrowRight className="w-5 h-5 flex-shrink-0" />}
+              </Button>
+            </form>
+
+            <div className="pt-2 border-t border-[#E6ECF2] text-center">
               <Link
-                href="/check-in?mode=new"
+                href={newVisitorHref}
                 className="inline-flex items-center justify-center min-h-[44px] px-2 text-sm sm:text-base font-semibold text-[#34526E] hover:text-[#1E3A54] underline underline-offset-4 decoration-[#34526E]/50 hover:decoration-[#1E3A54] transition"
               >
                 If you&apos;re new here, click here

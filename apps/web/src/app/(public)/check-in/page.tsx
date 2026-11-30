@@ -11,33 +11,31 @@ import { Button, Input } from '../../../components/ui';
 type Mode =
   | 'new'
   | 'returning-lookup'
-  | 'returning-confirm'
+  | 'returning-checkin'
   | 'returning-checkout'
   | 'success';
 
 interface LookupData {
   lookupToken: string;
+  checkInToken?: string | null;
   checkOutToken?: string | null;
   matchedBy?: 'phone';
   maskedName: string;
   maskedPhone: string;
   hasActiveSession: boolean;
   activeSession?: { id: string; checkIn: string } | null;
-}
-
-interface ActionData {
-  actionToken: string;
-  visitorId: string;
-  fullName: string;
-  hasActiveSession: boolean;
+  fromLanding?: boolean;
 }
 
 const HUB_NAME = 'Dare Adeboye Innovation Hub';
+const LANDING_LOOKUP_STORAGE_KEY = 'daih_landing_lookup_result';
 
 function CheckInFlow() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialModeParam = searchParams.get('mode');
+  const prefilledPhoneParam = searchParams.get('phone') || '';
+
   const [mode, setMode] = useState<Mode>(
     initialModeParam === 'returning' ? 'returning-lookup' : 'new',
   );
@@ -46,13 +44,12 @@ function CheckInFlow() {
 
   // New Visitor Form State
   const [fullName, setFullName] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState(prefilledPhoneParam);
   const [newHostName, setNewHostName] = useState('');
 
-  // Returning Visitor State (Phone Number Verification)
+  // Returning Visitor State (Direct Phone Verification -> Clock In or Clock Out)
   const [lookupPhone, setLookupPhone] = useState('');
   const [lookupResult, setLookupResult] = useState<LookupData | null>(null);
-  const [confirmationName, setConfirmationName] = useState('');
   const [returningHostName, setReturningHostName] = useState('');
 
   // Full-Screen Welcome / Clock-Out Confirmation State
@@ -70,13 +67,34 @@ function CheckInFlow() {
     router.prefetch('/');
   }, [router]);
 
+  // If the user already verified their phone number on the landing page, jump straight to Clock In or Clock Out
   useEffect(() => {
-    if (initialModeParam === 'returning') {
+    if (typeof window !== 'undefined' && initialModeParam === 'returning') {
+      const stored = window.sessionStorage.getItem(LANDING_LOOKUP_STORAGE_KEY);
+      if (stored) {
+        window.sessionStorage.removeItem(LANDING_LOOKUP_STORAGE_KEY);
+        try {
+          const parsed = JSON.parse(stored) as LookupData;
+          setLookupResult(parsed);
+          setReturningHostName('');
+          if (parsed.hasActiveSession && parsed.checkOutToken) {
+            setMode('returning-checkout');
+          } else {
+            setMode('returning-checkin');
+          }
+          return;
+        } catch {
+          // Fall back to lookup screen if stored payload was invalid
+        }
+      }
       setMode('returning-lookup');
     } else if (initialModeParam === 'new') {
       setMode('new');
+      if (prefilledPhoneParam) {
+        setPhoneNumber(prefilledPhoneParam);
+      }
     }
-  }, [initialModeParam]);
+  }, [initialModeParam, prefilledPhoneParam]);
 
   // Always reset scroll to top on screen transitions so the full DAIH header is immediately visible on mobile
   useEffect(() => {
@@ -105,11 +123,18 @@ function CheckInFlow() {
     setNewHostName('');
     setLookupPhone('');
     setLookupResult(null);
-    setConfirmationName('');
     setReturningHostName('');
     setSuccessInfo(null);
     setErrorMessage(null);
     setCountdown(12);
+  };
+
+  const handleBackFromReturning = () => {
+    if (lookupResult?.fromLanding) {
+      router.replace('/');
+      return;
+    }
+    resetFlow();
   };
 
   const handleSuccessDone = () => {
@@ -171,7 +196,7 @@ function CheckInFlow() {
     }
   };
 
-  // 2. Returning visitor lookup strictly by registered phone number
+  // 2. Returning visitor lookup strictly by registered phone number -> directly to Clock In or Clock Out
   const handleLookup = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -185,13 +210,12 @@ function CheckInFlow() {
 
       const data = res.data!;
       setLookupResult(data);
-      setConfirmationName('');
       setReturningHostName('');
 
       if (data.hasActiveSession && data.checkOutToken) {
         setMode('returning-checkout');
       } else {
-        setMode('returning-confirm');
+        setMode('returning-checkin');
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'No registered visitor found with this phone number.');
@@ -200,8 +224,8 @@ function CheckInFlow() {
     }
   };
 
-  // 3. Single post-verification step: confirm full name + who they are here to see -> Clock In directly
-  const handleConfirmAndClockIn = async (e: React.SyntheticEvent<HTMLFormElement>) => {
+  // 3. Returning visitor Clock In directly after phone verification (only asks who they are here to see)
+  const handleDirectClockIn = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     const cleanHost = returningHostName.trim();
     if (!cleanHost) {
@@ -213,18 +237,10 @@ function CheckInFlow() {
     setLoading(true);
 
     try {
-      const confirmRes = await apiClient<ActionData>('/api/v1/public/visitors/confirm', {
-        method: 'POST',
-        body: JSON.stringify({
-          lookupToken: lookupResult!.lookupToken,
-          confirmationAnswer: confirmationName,
-        }),
-      });
-
       const checkInRes = await apiClient<any>('/api/v1/public/attendance/check-in', {
         method: 'POST',
         body: JSON.stringify({
-          actionToken: confirmRes.data!.actionToken,
+          actionToken: lookupResult?.checkInToken,
           hostName: cleanHost,
         }),
       });
@@ -247,7 +263,7 @@ function CheckInFlow() {
     }
   };
 
-  // 4. Returning visitor Clock Out (direct via checkOutToken, no extra step)
+  // 4. Returning visitor Clock Out directly after phone verification (no extra name/phone step)
   const handleDirectClockOut = async () => {
     setErrorMessage(null);
     setLoading(true);
@@ -323,7 +339,7 @@ function CheckInFlow() {
                   {HUB_NAME.toUpperCase()} &middot; OUR VISITORS
                 </div>
                 <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-[#111827] mt-0.5">
-                  Clock In
+                  {mode === 'returning-checkout' ? 'Clock Out' : 'Clock In'}
                 </h1>
               </div>
               <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] sm:hidden">
@@ -401,7 +417,7 @@ function CheckInFlow() {
               </form>
             )}
 
-            {/* 2. RETURNING VISITOR: REGISTERED PHONE NUMBER VERIFICATION */}
+            {/* 2. RETURNING VISITOR: REGISTERED PHONE NUMBER ENTRY */}
             {mode === 'returning-lookup' && (
               <form onSubmit={handleLookup} className="space-y-4">
                 <Input
@@ -414,15 +430,20 @@ function CheckInFlow() {
                   placeholder="e.g. 0803 123 4567"
                   value={lookupPhone}
                   onChange={(e) => setLookupPhone(e.target.value)}
-                  helperText="Your phone number confirms your profile as a returning visitor."
+                  helperText="Enter your phone number to go directly to Clock In or Clock Out."
                 />
 
                 <div className="flex items-center justify-end gap-2.5 pt-1.5">
-                  <Button type="button" variant="secondary" onClick={resetFlow} className="min-h-[44px]">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => router.replace('/')}
+                    className="min-h-[44px]"
+                  >
                     Cancel
                   </Button>
                   <Button type="submit" isLoading={loading} className="px-7 min-h-[44px]">
-                    {loading ? 'Searching...' : 'Continue'}
+                    {loading ? 'Checking...' : 'Continue'}
                   </Button>
                 </div>
 
@@ -441,7 +462,7 @@ function CheckInFlow() {
               </form>
             )}
 
-            {/* 3A. ALREADY CLOCKED IN TODAY -> ONE-STEP CLOCK OUT */}
+            {/* 3A. ALREADY CLOCKED IN TODAY -> DIRECT 1-TAP CLOCK OUT */}
             {mode === 'returning-checkout' && lookupResult && (
               <div className="space-y-5 text-center py-2 sm:py-5">
                 <div className="p-5 sm:p-8 rounded-2xl bg-[#EEF3F7] border border-[#DCE6EE] space-y-2.5 sm:space-y-3">
@@ -452,7 +473,8 @@ function CheckInFlow() {
                     Ready to Clock Out?
                   </h2>
                   <p className="text-sm sm:text-base text-[#475569]">
-                    Phone:{' '}
+                    <span className="font-semibold text-[#111827]">{lookupResult.maskedName}</span>
+                    {' · '}
                     <span className="font-mono font-semibold">{lookupResult.maskedPhone}</span>
                   </p>
                   <div className="flex flex-wrap justify-center items-center gap-3 sm:gap-4 text-xs sm:text-base text-[#475569] pt-1">
@@ -480,7 +502,7 @@ function CheckInFlow() {
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={resetFlow}
+                    onClick={handleBackFromReturning}
                     className="w-full sm:w-auto px-6 py-3 min-h-[48px] sm:min-h-[52px] text-base"
                   >
                     Cancel
@@ -489,13 +511,13 @@ function CheckInFlow() {
               </div>
             )}
 
-            {/* 3B. ONE COMBINED PAGE AFTER PHONE VERIFICATION -> CONFIRM NAME + WHO TO SEE + CLOCK IN */}
-            {mode === 'returning-confirm' && lookupResult && (
-              <form onSubmit={handleConfirmAndClockIn} className="space-y-4">
+            {/* 3B. REGISTERED VISITOR NOT CLOCKED IN TODAY -> DIRECT CLOCK IN (ONLY WHO THEY ARE HERE TO SEE) */}
+            {mode === 'returning-checkin' && lookupResult && (
+              <form onSubmit={handleDirectClockIn} className="space-y-4">
                 <div className="p-3.5 sm:p-5 rounded-2xl bg-[#EEF3F7] border border-[#DCE6EE] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="min-w-0">
                     <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#34526E]">
-                      Welcome to {HUB_NAME}
+                      Welcome back to {HUB_NAME}
                     </div>
                     <div className="text-lg sm:text-xl font-bold text-[#111827] mt-0.5">
                       {lookupResult.maskedName}
@@ -515,26 +537,15 @@ function CheckInFlow() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-                  <Input
-                    label="Confirm Your Full Name"
-                    type="text"
-                    required
-                    autoFocus
-                    placeholder="Type your registered full name"
-                    value={confirmationName}
-                    onChange={(e) => setConfirmationName(e.target.value)}
-                  />
-
-                  <Input
-                    label="Who are you here to see?"
-                    type="text"
-                    required
-                    placeholder="e.g. Mr. Tunde, Programs Team, or Co-working"
-                    value={returningHostName}
-                    onChange={(e) => setReturningHostName(e.target.value)}
-                  />
-                </div>
+                <Input
+                  label="Who are you here to see?"
+                  type="text"
+                  required
+                  autoFocus
+                  placeholder="e.g. Mr. Tunde, Programs Team, or Co-working"
+                  value={returningHostName}
+                  onChange={(e) => setReturningHostName(e.target.value)}
+                />
 
                 <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs sm:text-sm text-amber-900 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-amber-700 flex-shrink-0" />
@@ -545,7 +556,7 @@ function CheckInFlow() {
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={() => setMode('returning-lookup')}
+                    onClick={handleBackFromReturning}
                     className="min-h-[44px]"
                   >
                     Back

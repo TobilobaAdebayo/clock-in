@@ -146,6 +146,34 @@ describe('Public Visitor Check-In & Check-Out Flow (M2 Integration)', () => {
       expect(checkOutRes.body.data.status).toBe('CHECKED_OUT');
     });
 
+    it('issues scoped checkInToken when visitor is clocked out so they can clock in directly without re-entering name, while blocking checkInToken from check-out', async () => {
+      vi.spyOn(visitorsRepository, 'findByPhoneNumber').mockResolvedValue(mockVisitor);
+      vi.spyOn(attendanceRepository, 'findActiveByVisitorId').mockResolvedValue(null);
+      vi.spyOn(attendanceRepository, 'create').mockResolvedValue(mockOpenAttendance);
+
+      const lookupRes = await request(app)
+        .post('/api/v1/public/visitors/lookup')
+        .send({ phoneNumber: '08123456789' });
+
+      expect(lookupRes.status).toBe(200);
+      const { checkInToken, checkOutToken } = lookupRes.body.data;
+      expect(checkInToken).toBeTruthy();
+      expect(checkOutToken).toBeNull();
+
+      // Must NOT work for check-out
+      const checkOutRes = await request(app)
+        .post('/api/v1/public/attendance/check-out')
+        .send({ actionToken: checkInToken });
+      expect(checkOutRes.status).toBe(401);
+
+      // Must succeed directly for check-in with hostName
+      const checkInRes = await request(app)
+        .post('/api/v1/public/attendance/check-in')
+        .send({ actionToken: checkInToken, hostName: 'Mr. Tunde' });
+      expect(checkInRes.status).toBe(201);
+      expect(checkInRes.body.data.status).toBe('CHECKED_IN');
+    });
+
     it('returns 404 if phone number is not registered', async () => {
       vi.spyOn(visitorsRepository, 'findByPhoneNumber').mockResolvedValue(null);
 

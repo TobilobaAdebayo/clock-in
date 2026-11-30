@@ -206,11 +206,10 @@ function VisitorsDirectoryContent() {
               onClick={() => setShowFilters((prev) => !prev)}
               aria-label="Toggle filters"
               title="Filter visitors"
-              className={`relative inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg border text-sm font-medium transition flex-shrink-0 ${
-                showFilters || activeFilterCount > 0
-                  ? 'border-[#34526E] bg-[#EEF3F7] text-[#1E3A54]'
-                  : 'border-[#DCE3EB] bg-white text-[#475569] hover:bg-[#F7F9FB]'
-              }`}
+              className={`relative inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg border text-sm font-medium transition flex-shrink-0 ${showFilters || activeFilterCount > 0
+                ? 'border-[#34526E] bg-[#EEF3F7] text-[#1E3A54]'
+                : 'border-[#DCE3EB] bg-white text-[#475569] hover:bg-[#F7F9FB]'
+                }`}
             >
               <SlidersHorizontal className="w-4 h-4" />
               <span className="hidden sm:inline">Filter</span>

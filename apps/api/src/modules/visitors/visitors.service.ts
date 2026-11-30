@@ -83,8 +83,8 @@ export class VisitorsService {
       300,
     );
 
-    // If visitor is already signed in, issue a scoped check-out-only token so they can
-    // sign out directly without an extra confirmation step.
+    // If visitor is already signed in today, issue a scoped check-out-only token so they can
+    // clock out directly without re-entering their details.
     const checkOutToken = activeSession
       ? signLookupToken(
           {
@@ -97,8 +97,23 @@ export class VisitorsService {
         )
       : null;
 
+    // If visitor is not signed in today, issue a scoped check-in-only token so registered
+    // visitors verified by phone number can proceed directly to Clock In without re-typing name/phone.
+    const checkInToken = !activeSession
+      ? signLookupToken(
+          {
+            visitorId: visitor.id,
+            confirmed: true,
+            scope: 'CHECK_IN_ONLY',
+          },
+          env.JWT_ACCESS_SECRET,
+          300,
+        )
+      : null;
+
     return {
       lookupToken,
+      checkInToken,
       checkOutToken,
       matchedBy,
       maskedName: maskName(visitor.fullName),

@@ -55,11 +55,11 @@ export class AttendanceController {
       let targetVisitorId = visitorId;
 
       if (actionToken) {
-        const payload = verifyLookupToken<{ visitorId: string; confirmed: boolean }>(
+        const payload = verifyLookupToken<{ visitorId: string; confirmed: boolean; scope?: string }>(
           actionToken,
           env.JWT_ACCESS_SECRET,
         );
-        if (!payload || !payload.visitorId || !payload.confirmed) {
+        if (!payload || !payload.visitorId || !payload.confirmed || payload.scope === 'CHECK_IN_ONLY') {
           throw new UnauthorizedError('Invalid or expired action session. Please confirm your identity again.');
         }
         targetVisitorId = payload.visitorId;
