@@ -92,12 +92,15 @@ describe('M7 Hardening: Concurrency, Security & Privacy Verification', () => {
       const mockVisitor = {
         id: 'visitor-priv-1',
         fullName: 'Adaeze Okafor',
+        email: 'adaeze@example.com',
         phoneNumber: '+2348098765432',
+        isRegistered: false,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
 
       vi.spyOn(visitorsRepository, 'findByPhoneNumber').mockResolvedValue(mockVisitor);
+      vi.spyOn(visitorsRepository, 'countDistinctVisitDays').mockResolvedValue(1);
       vi.spyOn(attendanceRepository, 'findActiveByVisitorId').mockResolvedValue(null);
 
       const res = await request(app)
@@ -105,8 +108,9 @@ describe('M7 Hardening: Concurrency, Security & Privacy Verification', () => {
         .send({ phoneNumber: '08098765432' });
 
       expect(res.status).toBe(200);
-      expect(res.body.data.fullName).toBeUndefined();
+      expect(res.body.data.fullName).toBe('Adaeze Okafor');
       expect(res.body.data.phoneNumber).toBeUndefined();
+      expect(res.body.data.maskedPhone).toContain('****');
 
       // Inspect raw decoded base64url segment of lookupToken
       const token: string = res.body.data.lookupToken;

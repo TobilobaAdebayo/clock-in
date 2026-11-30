@@ -3,17 +3,6 @@ import { ROLES } from '../constants/index.js';
 
 export const RoleSchema = z.enum(ROLES);
 
-// Visitor schemas
-export const RegisterVisitorSchema = z.object({
-  fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(100),
-  phoneNumber: z
-    .string()
-    .trim()
-    .min(7, 'Phone number is required')
-    .max(20, 'Invalid phone number'),
-  hostName: z.string().trim().max(150).optional(),
-});
-
 const isPhoneLike = (val: string) => {
   const trimmed = val.trim();
   if (!/^[+\d\s\-().]+$/.test(trimmed)) return false;
@@ -21,17 +10,51 @@ const isPhoneLike = (val: string) => {
   return digits.length >= 7 && digits.length <= 15;
 };
 
+const isEmailLike = (val: string) => z.email().safeParse(val.trim()).success;
+
+// Visitor schemas (Public portal: email mandatory, phone optional)
+export const RegisterVisitorSchema = z.object({
+  fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(100),
+  email: z.string().trim().toLowerCase().pipe(z.email('Please enter a valid email address')),
+  phoneNumber: z
+    .string()
+    .trim()
+    .optional()
+    .refine((val) => !val || (val.length >= 7 && val.length <= 20 && isPhoneLike(val)), {
+      message: 'Invalid phone number',
+    }),
+  hostName: z.string().trim().max(150).optional(),
+});
+
+export const PublicClockInSchema = z.object({
+  fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(100),
+  email: z.string().trim().toLowerCase().pipe(z.email('Please enter a valid email address')),
+  phoneNumber: z
+    .string()
+    .trim()
+    .optional()
+    .refine((val) => !val || (val.length >= 7 && val.length <= 20 && isPhoneLike(val)), {
+      message: 'Invalid phone number',
+    }),
+  hostName: z.string().trim().min(1, 'Please enter who you are here to see').max(150),
+});
+
 export const LookupVisitorSchema = z
   .object({
-    phoneNumber: z.string().trim().optional(),
     identifier: z.string().trim().optional(),
+    email: z.string().trim().optional(),
+    phoneNumber: z.string().trim().optional(),
   })
-  .refine((data) => {
-    const raw = data.phoneNumber || data.identifier || '';
-    return raw.length >= 7 && raw.length <= 20 && isPhoneLike(raw);
-  }, {
-    message: 'Please enter a valid registered phone number',
-  });
+  .refine(
+    (data) => {
+      const raw = (data.identifier || data.email || data.phoneNumber || '').trim();
+      if (!raw) return false;
+      return isEmailLike(raw) || (raw.length >= 7 && raw.length <= 20 && isPhoneLike(raw));
+    },
+    {
+      message: 'Please enter a valid email address or phone number',
+    },
+  );
 
 export const ConfirmVisitorIdentitySchema = z.object({
   lookupToken: z.string().min(1, 'Lookup token is required'),

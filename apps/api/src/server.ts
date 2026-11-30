@@ -1,8 +1,10 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { prisma } from './shared/db/prisma.js';
+import { startClockOutReminderJob } from './modules/attendance/reminder.scheduler.js';
 
 const app = createApp();
+const reminderJob = startClockOutReminderJob();
 
 const server = app.listen(env.PORT, () => {
   console.log(`CLOCK IN API server running on http://localhost:${env.PORT} in ${env.NODE_ENV} mode`);
@@ -18,6 +20,10 @@ let isShuttingDown = false;
 const shutdown = (signal: string) => {
   if (isShuttingDown) return;
   isShuttingDown = true;
+
+  if (reminderJob) {
+    clearInterval(reminderJob);
+  }
 
   console.log(`\nReceived ${signal}. Gracefully shutting down HTTP server and database connections...`);
 

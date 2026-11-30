@@ -86,7 +86,9 @@ describe('M8 UAT Real-World End-to-End Scenarios', () => {
     const visitorRecord = {
       id: 'uat-visitor-1',
       fullName: 'Ngozi Eze',
+      email: 'ngozi@example.com',
       phoneNumber: '+2348035551234',
+      isRegistered: false,
       createdAt: checkInTime,
       updatedAt: checkInTime,
     };
@@ -96,8 +98,14 @@ describe('M8 UAT Real-World End-to-End Scenarios', () => {
 
     // Stateful repository mocks simulating real DB behavior across the scenario
     let visitorExists = false;
+    vi.spyOn(visitorsRepository, 'findByEmail').mockImplementation(async () =>
+      visitorExists ? visitorRecord : null,
+    );
     vi.spyOn(visitorsRepository, 'findByPhoneNumber').mockImplementation(async () =>
       visitorExists ? visitorRecord : null,
+    );
+    vi.spyOn(visitorsRepository, 'countDistinctVisitDays').mockImplementation(async () =>
+      Math.max(1, sessions.length),
     );
     vi.spyOn(visitorsRepository, 'create').mockImplementation(async () => {
       visitorExists = true;
@@ -114,6 +122,7 @@ describe('M8 UAT Real-World End-to-End Scenarios', () => {
         hostName: hostName ?? null,
         checkIn: new Date(checkInTime.getTime() + sessions.length * 3600_000),
         checkOut: null,
+        reminderSentAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -156,7 +165,7 @@ describe('M8 UAT Real-World End-to-End Scenarios', () => {
     // 1. New visitor registration + auto check-in
     const regRes = await request(app)
       .post('/api/v1/public/visitors/register')
-      .send({ fullName: 'Ngozi Eze', phoneNumber: '08035551234' });
+      .send({ fullName: 'Ngozi Eze', email: 'ngozi@example.com', phoneNumber: '08035551234' });
     expect(regRes.status).toBe(201);
     expect(regRes.body.data.attendance.status).toBe('CHECKED_IN');
 

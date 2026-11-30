@@ -3,58 +3,26 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight } from 'lucide-react';
-import { apiClient } from '../lib/api-client';
+import { ArrowRight, History, LogOut } from 'lucide-react';
 import { Button, Input } from '../components/ui';
 
 const HUB_NAME = 'Dare Adeboye Innovation Hub';
-const LANDING_LOOKUP_STORAGE_KEY = 'daih_landing_lookup_result';
 
 export default function HomePage() {
   const router = useRouter();
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [hostName, setHostName] = useState('');
 
-  const handleRegisteredLookup = async (e: React.SyntheticEvent<HTMLFormElement>) => {
+  const handleContinue = (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const trimmed = phoneNumber.trim();
+    const trimmed = hostName.trim();
     if (!trimmed) return;
-
-    setErrorMessage(null);
-    setLoading(true);
-
-    try {
-      const res = await apiClient<any>('/api/v1/public/visitors/lookup', {
-        method: 'POST',
-        body: JSON.stringify({ phoneNumber: trimmed }),
-      });
-
-      if (typeof window !== 'undefined' && res.data) {
-        window.sessionStorage.setItem(
-          LANDING_LOOKUP_STORAGE_KEY,
-          JSON.stringify({ ...res.data, fromLanding: true }),
-        );
-      }
-
-      router.push('/check-in?mode=returning');
-    } catch (err: any) {
-      setErrorMessage(
-        err.message || 'No registered visitor found with this phone number. Please register below.',
-      );
-    } finally {
-      setLoading(false);
-    }
+    router.push(`/check-in?host=${encodeURIComponent(trimmed)}`);
   };
-
-  const newVisitorHref = phoneNumber.trim()
-    ? `/check-in?mode=new&phone=${encodeURIComponent(phoneNumber.trim())}`
-    : '/check-in?mode=new';
 
   return (
     <main className="min-h-[100dvh] w-full bg-[#F7F9FB] flex flex-col lg:grid lg:grid-cols-2 overflow-x-hidden">
       {/* Left Side: Clean Workspace Hero Image (no text overlay) */}
-      <section className="relative bg-[#243B53] h-36 sm:h-52 lg:h-auto lg:min-h-screen w-full flex-shrink-0 overflow-hidden">
+      <section className="relative bg-[#243B53] h-32 sm:h-48 lg:h-auto lg:min-h-screen w-full flex-shrink-0 overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/workspace-hero.svg"
@@ -63,7 +31,7 @@ export default function HomePage() {
         />
       </section>
 
-      {/* Right Side: Visitor Sign-In Entry (zero staff login links visible) */}
+      {/* Right Side: First Question ("Who are you here to see?") + Clock Out & Visit History Links */}
       <section className="flex-1 flex flex-col justify-between px-4 py-4 sm:px-10 sm:py-10 lg:px-16 lg:py-14 bg-[#F7F9FB]">
         <header className="flex items-center gap-2.5 sm:gap-3">
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#34526E] text-white flex items-center justify-center font-bold text-sm flex-shrink-0">
@@ -91,44 +59,42 @@ export default function HomePage() {
           </div>
 
           <div className="bg-white rounded-2xl border border-[#E6ECF2] p-4 sm:p-7 space-y-4 shadow-xs">
-            <form onSubmit={handleRegisteredLookup} className="space-y-3.5">
+            <form onSubmit={handleContinue} className="space-y-3.5">
               <Input
-                label="Phone Number (For registered users)"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
+                label="Who are you here to see?"
+                type="text"
                 required
-                placeholder="e.g. 0803 123 4567"
-                value={phoneNumber}
-                onChange={(e) => {
-                  setPhoneNumber(e.target.value);
-                  if (errorMessage) setErrorMessage(null);
-                }}
+                autoFocus
+                placeholder="e.g. Mr. Tunde, Programs Team, or Co-working"
+                value={hostName}
+                onChange={(e) => setHostName(e.target.value)}
               />
-
-              {errorMessage && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs sm:text-sm">
-                  {errorMessage}
-                </div>
-              )}
 
               <Button
                 type="submit"
-                isLoading={loading}
                 size="lg"
-                className="w-full min-h-[50px] sm:min-h-[52px]"
+                className="w-full min-h-[48px] sm:min-h-[52px]"
               >
-                <span>{loading ? 'Checking...' : 'Continue'}</span>
-                {!loading && <ArrowRight className="w-5 h-5 flex-shrink-0" />}
+                <span>Continue</span>
+                <ArrowRight className="w-5 h-5 flex-shrink-0" />
               </Button>
             </form>
 
-            <div className="pt-2 border-t border-[#E6ECF2] text-center">
+            <div className="pt-3 border-t border-[#E6ECF2] flex flex-col sm:flex-row items-center justify-between gap-2 text-center">
               <Link
-                href={newVisitorHref}
-                className="inline-flex items-center justify-center min-h-[44px] px-2 text-sm sm:text-base font-semibold text-[#34526E] hover:text-[#1E3A54] underline underline-offset-4 decoration-[#34526E]/50 hover:decoration-[#1E3A54] transition"
+                href="/check-in?mode=clock-out"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-2 text-sm font-semibold text-amber-700 hover:text-amber-800 underline underline-offset-4 transition"
               >
-                If you&apos;re new here, click here
+                <LogOut className="w-4 h-4 flex-shrink-0" />
+                <span>Clock Out</span>
+              </Link>
+
+              <Link
+                href="/my-visits"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-2 text-sm font-semibold text-[#34526E] hover:text-[#1E3A54] underline underline-offset-4 transition"
+              >
+                <History className="w-4 h-4 flex-shrink-0" />
+                <span>My Visit History</span>
               </Link>
             </div>
           </div>

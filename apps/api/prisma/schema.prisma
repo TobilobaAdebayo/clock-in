@@ -27,11 +27,13 @@ enum ErrorStatus {
 }
 
 model Visitor {
-  id          String       @id @default(uuid())
-  fullName    String       @map("full_name")
-  phoneNumber String?      @unique @map("phone_number")
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
+  id           String       @id @default(uuid())
+  fullName     String       @map("full_name")
+  email        String?      @unique
+  phoneNumber  String?      @unique @map("phone_number")
+  isRegistered Boolean      @default(false) @map("is_registered")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
 
   attendances Attendance[]
 
@@ -39,13 +41,14 @@ model Visitor {
 }
 
 model Attendance {
-  id        String    @id @default(uuid())
-  visitorId String    @map("visitor_id")
-  hostName  String?   @map("host_name")
-  checkIn   DateTime  @default(now()) @map("check_in")
-  checkOut  DateTime? @map("check_out")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  id             String    @id @default(uuid())
+  visitorId      String    @map("visitor_id")
+  hostName       String?   @map("host_name")
+  checkIn        DateTime  @default(now()) @map("check_in")
+  checkOut       DateTime? @map("check_out")
+  reminderSentAt DateTime? @map("reminder_sent_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
   visitor   Visitor   @relation(fields: [visitorId], references: [id], onDelete: Cascade)
 

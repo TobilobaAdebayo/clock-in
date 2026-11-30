@@ -3,54 +3,55 @@
 import React, { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, Clock, Calendar, AlertCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, Calendar, History, Mail, UserCheck } from 'lucide-react';
 import { apiClient } from '../../../lib/api-client';
 import { formatDayAndDate, formatTime } from '../../../lib/format-date';
 import { Button, Input } from '../../../components/ui';
 
 type Mode =
-  | 'new'
-  | 'returning-lookup'
-  | 'returning-checkin'
-  | 'returning-checkout'
+  | 'clock-in'
+  | 'clock-out-lookup'
+  | 'clock-out-confirm'
   | 'success';
 
 interface LookupData {
   lookupToken: string;
   checkInToken?: string | null;
   checkOutToken?: string | null;
-  matchedBy?: 'phone';
+  fullName?: string;
   maskedName: string;
   maskedPhone: string;
+  isRegistered?: boolean;
+  distinctVisitDays?: number;
+  eligibleToRegister?: boolean;
   hasActiveSession: boolean;
   activeSession?: { id: string; checkIn: string } | null;
-  fromLanding?: boolean;
 }
 
 const HUB_NAME = 'Dare Adeboye Innovation Hub';
-const LANDING_LOOKUP_STORAGE_KEY = 'daih_landing_lookup_result';
 
 function CheckInFlow() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialModeParam = searchParams.get('mode');
-  const prefilledPhoneParam = searchParams.get('phone') || '';
+  const modeParam = searchParams.get('mode');
+  const hostParam = searchParams.get('host') || '';
 
   const [mode, setMode] = useState<Mode>(
-    initialModeParam === 'returning' ? 'returning-lookup' : 'new',
+    modeParam === 'clock-out' || modeParam === 'returning' ? 'clock-out-lookup' : 'clock-in',
   );
   const [loading, setLoading] = useState(false);
+  const [registeringDashboard, setRegisteringDashboard] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // New Visitor Form State
+  // Arrival Clock-In Form State (Page 2 after "Who are you here to see?")
+  const [hostName, setHostName] = useState(hostParam);
   const [fullName, setFullName] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState(prefilledPhoneParam);
-  const [newHostName, setNewHostName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
 
-  // Returning Visitor State (Direct Phone Verification -> Clock In or Clock Out)
-  const [lookupPhone, setLookupPhone] = useState('');
+  // Clock-Out Lookup State (Email or Phone Number)
+  const [lookupIdentifier, setLookupIdentifier] = useState('');
   const [lookupResult, setLookupResult] = useState<LookupData | null>(null);
-  const [returningHostName, setReturningHostName] = useState('');
 
   // Full-Screen Welcome / Clock-Out Confirmation State
   const [successInfo, setSuccessInfo] = useState<{
@@ -59,42 +60,29 @@ function CheckInFlow() {
     dayLabel: string;
     timestamp: string;
     status: 'CHECKED_IN' | 'CHECKED_OUT';
+    visitorIdentifier?: string;
+    distinctVisitDays?: number;
+    isRegistered?: boolean;
+    eligibleToRegister?: boolean;
   } | null>(null);
 
   const [countdown, setCountdown] = useState(12);
 
   useEffect(() => {
     router.prefetch('/');
+    router.prefetch('/my-visits');
   }, [router]);
 
-  // If the user already verified their phone number on the landing page, jump straight to Clock In or Clock Out
   useEffect(() => {
-    if (typeof window !== 'undefined' && initialModeParam === 'returning') {
-      const stored = window.sessionStorage.getItem(LANDING_LOOKUP_STORAGE_KEY);
-      if (stored) {
-        window.sessionStorage.removeItem(LANDING_LOOKUP_STORAGE_KEY);
-        try {
-          const parsed = JSON.parse(stored) as LookupData;
-          setLookupResult(parsed);
-          setReturningHostName('');
-          if (parsed.hasActiveSession && parsed.checkOutToken) {
-            setMode('returning-checkout');
-          } else {
-            setMode('returning-checkin');
-          }
-          return;
-        } catch {
-          // Fall back to lookup screen if stored payload was invalid
-        }
-      }
-      setMode('returning-lookup');
-    } else if (initialModeParam === 'new') {
-      setMode('new');
-      if (prefilledPhoneParam) {
-        setPhoneNumber(prefilledPhoneParam);
-      }
+    if (hostParam) {
+      setHostName(hostParam);
     }
-  }, [initialModeParam, prefilledPhoneParam]);
+    if (modeParam === 'clock-out' || modeParam === 'returning') {
+      setMode('clock-out-lookup');
+    } else {
+      setMode('clock-in');
+    }
+  }, [modeParam, hostParam]);
 
   // Always reset scroll to top on screen transitions so the full DAIH header is immediately visible on mobile
   useEffect(() => {
@@ -117,24 +105,15 @@ function CheckInFlow() {
   }, [mode, successInfo?.status]);
 
   const resetFlow = () => {
-    setMode(initialModeParam === 'returning' ? 'returning-lookup' : 'new');
+    setMode(modeParam === 'clock-out' || modeParam === 'returning' ? 'clock-out-lookup' : 'clock-in');
     setFullName('');
+    setEmail('');
     setPhoneNumber('');
-    setNewHostName('');
-    setLookupPhone('');
+    setLookupIdentifier('');
     setLookupResult(null);
-    setReturningHostName('');
     setSuccessInfo(null);
     setErrorMessage(null);
     setCountdown(12);
-  };
-
-  const handleBackFromReturning = () => {
-    if (lookupResult?.fromLanding) {
-      router.replace('/');
-      return;
-    }
-    resetFlow();
   };
 
   const handleSuccessDone = () => {
@@ -148,10 +127,8 @@ function CheckInFlow() {
     resetFlow();
 
     if (completedStatus === 'CHECKED_IN') {
-      setMode('returning-lookup');
-      if (initialModeParam !== 'returning') {
-        router.replace('/check-in?mode=returning');
-      }
+      setMode('clock-out-lookup');
+      router.replace('/check-in?mode=clock-out');
     }
   };
 
@@ -162,74 +139,12 @@ function CheckInFlow() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, countdown]);
 
-  // 1. Register new visitor (phone number required) & clock in immediately
-  const handleRegister = async (e: React.SyntheticEvent<HTMLFormElement>) => {
+  // 1. Page 2 Arrival Clock-In: Full Name + Email (mandatory) + Phone (optional) + Host from Page 1
+  const handlePortalClockIn = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setErrorMessage(null);
-    setLoading(true);
-
-    try {
-      const res = await apiClient<any>('/api/v1/public/visitors/register', {
-        method: 'POST',
-        body: JSON.stringify({
-          fullName,
-          phoneNumber: phoneNumber.trim(),
-          hostName: newHostName.trim(),
-        }),
-      });
-
-      const now = new Date(res.data?.attendance?.checkIn || Date.now());
-
-      setSuccessInfo({
-        title: `Done! Welcome to ${HUB_NAME}`,
-        reminder:
-          'Please make sure you always clock in whenever you arrive and remember that you must clock out before leaving.',
-        dayLabel: formatDayAndDate(now, { longMonth: true }),
-        timestamp: formatTime(now),
-        status: 'CHECKED_IN',
-      });
-      setMode('success');
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to complete registration.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 2. Returning visitor lookup strictly by registered phone number -> directly to Clock In or Clock Out
-  const handleLookup = async (e: React.SyntheticEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setErrorMessage(null);
-    setLoading(true);
-
-    try {
-      const res = await apiClient<LookupData>('/api/v1/public/visitors/lookup', {
-        method: 'POST',
-        body: JSON.stringify({ phoneNumber: lookupPhone.trim() }),
-      });
-
-      const data = res.data!;
-      setLookupResult(data);
-      setReturningHostName('');
-
-      if (data.hasActiveSession && data.checkOutToken) {
-        setMode('returning-checkout');
-      } else {
-        setMode('returning-checkin');
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'No registered visitor found with this phone number.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 3. Returning visitor Clock In directly after phone verification (only asks who they are here to see)
-  const handleDirectClockIn = async (e: React.SyntheticEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const cleanHost = returningHostName.trim();
+    const cleanHost = hostName.trim();
     if (!cleanHost) {
-      setErrorMessage('Please enter who you are here to see today.');
+      setErrorMessage('Please enter who you are here to see.');
       return;
     }
 
@@ -237,33 +152,78 @@ function CheckInFlow() {
     setLoading(true);
 
     try {
-      const checkInRes = await apiClient<any>('/api/v1/public/attendance/check-in', {
+      const res = await apiClient<any>('/api/v1/public/visitors/clock-in', {
         method: 'POST',
         body: JSON.stringify({
-          actionToken: lookupResult?.checkInToken,
+          fullName: fullName.trim(),
+          email: email.trim(),
+          ...(phoneNumber.trim() ? { phoneNumber: phoneNumber.trim() } : {}),
           hostName: cleanHost,
         }),
       });
 
-      const now = new Date(checkInRes.data?.checkIn || Date.now());
+      const data = res.data!;
+
+      // If this visitor is already clocked in today, take them straight to Clock Out
+      if (data.alreadyClockedIn && data.checkOutToken) {
+        setLookupResult(data);
+        setMode('clock-out-confirm');
+        return;
+      }
+
+      const now = new Date(data.attendance?.checkIn || Date.now());
+      const visitorData = data.visitor || {};
 
       setSuccessInfo({
-        title: `Done! Welcome once again to ${HUB_NAME}`,
+        title: `Done! Welcome to ${HUB_NAME}`,
         reminder:
-          'Please make sure you always clock in whenever you arrive, and remember that you must clock out before leaving.',
+          'Please remember to clock out before leaving. If you are still clocked in after 30 minutes, we will send a reminder to your email.',
         dayLabel: formatDayAndDate(now, { longMonth: true }),
         timestamp: formatTime(now),
         status: 'CHECKED_IN',
+        visitorIdentifier: email.trim(),
+        distinctVisitDays: visitorData.distinctVisitDays ?? 1,
+        isRegistered: Boolean(visitorData.isRegistered),
+        eligibleToRegister: Boolean(visitorData.eligibleToRegister),
       });
       setMode('success');
     } catch (err: any) {
-      setErrorMessage(err.message || 'Could not complete clock in.');
+      setErrorMessage(err.message || 'Failed to clock in.');
     } finally {
       setLoading(false);
     }
   };
 
-  // 4. Returning visitor Clock Out directly after phone verification (no extra name/phone step)
+  // 2. Clock-Out Lookup by Email OR Phone Number
+  const handleClockOutLookup = async (e: React.SyntheticEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setLoading(true);
+
+    try {
+      const res = await apiClient<LookupData>('/api/v1/public/visitors/lookup', {
+        method: 'POST',
+        body: JSON.stringify({ identifier: lookupIdentifier.trim() }),
+      });
+
+      const data = res.data!;
+      if (!data.hasActiveSession || !data.checkOutToken) {
+        setErrorMessage(
+          `${data.fullName || 'This visitor'} is not currently clocked in for today.`,
+        );
+        return;
+      }
+
+      setLookupResult(data);
+      setMode('clock-out-confirm');
+    } catch (err: any) {
+      setErrorMessage(err.message || 'No visitor record found with that email or phone number.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 3. Direct 1-tap Clock Out
   const handleDirectClockOut = async () => {
     setErrorMessage(null);
     setLoading(true);
@@ -288,6 +248,25 @@ function CheckInFlow() {
       setErrorMessage(err.message || 'Failed to clock out.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // 4. One-click Visit History Registration for frequent visitors (> 3 different visit days)
+  const handleRegisterAndOpenHistory = async () => {
+    const id = successInfo?.visitorIdentifier;
+    if (!id) return;
+
+    try {
+      setRegisteringDashboard(true);
+      await apiClient('/api/v1/public/visitors/register-dashboard', {
+        method: 'POST',
+        body: JSON.stringify({ identifier: id }),
+      });
+      router.push(`/my-visits?id=${encodeURIComponent(id)}`);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Could not register for visit history.');
+    } finally {
+      setRegisteringDashboard(false);
     }
   };
 
@@ -324,14 +303,13 @@ function CheckInFlow() {
         </div>
       </header>
 
-      {/* Main Content — Fits cleanly on all mobile & desktop screens */}
+      {/* Main Content */}
       <main className="flex-1 w-full px-3.5 sm:px-6 pt-3 sm:pt-7 pb-6 sm:pb-10">
         <div
           className={`w-full mx-auto ${
-            mode === 'returning-checkout' ? 'max-w-3xl' : 'max-w-2xl'
+            mode === 'clock-out-confirm' ? 'max-w-3xl' : 'max-w-2xl'
           }`}
         >
-          {/* Clean Page Header */}
           {mode !== 'success' && (
             <div className="mb-3 sm:mb-5 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1">
               <div>
@@ -339,7 +317,9 @@ function CheckInFlow() {
                   {HUB_NAME.toUpperCase()} &middot; OUR VISITORS
                 </div>
                 <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-[#111827] mt-0.5">
-                  {mode === 'returning-checkout' ? 'Clock Out' : 'Clock In'}
+                  {mode === 'clock-out-lookup' || mode === 'clock-out-confirm'
+                    ? 'Clock Out'
+                    : 'Clock In'}
                 </h1>
               </div>
               <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] sm:hidden">
@@ -349,7 +329,6 @@ function CheckInFlow() {
             </div>
           )}
 
-          {/* Main White Card */}
           <div className="bg-white rounded-2xl border border-[#E6ECF2] p-4 sm:p-7">
             {errorMessage && (
               <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs sm:text-sm">
@@ -357,80 +336,105 @@ function CheckInFlow() {
               </div>
             )}
 
-            {/* 1. NEW VISITOR FORM (Phone Number Required) */}
-            {mode === 'new' && (
-              <form onSubmit={handleRegister} className="space-y-3.5 sm:space-y-4">
+            {/* 1. ARRIVAL DETAILS (AFTER "WHO ARE YOU HERE TO SEE?" ON LANDING PAGE) */}
+            {mode === 'clock-in' && (
+              <form onSubmit={handlePortalClockIn} className="space-y-4">
+                {hostParam ? (
+                  <div className="p-3.5 rounded-xl bg-[#EEF3F7] border border-[#DCE6EE] flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#34526E]">
+                        Here to see
+                      </div>
+                      <div className="text-sm sm:text-base font-bold text-[#111827] mt-0.5 truncate">
+                        {hostName}
+                      </div>
+                    </div>
+                    <Link
+                      href="/"
+                      className="text-xs font-semibold text-[#34526E] hover:underline whitespace-nowrap"
+                    >
+                      Change
+                    </Link>
+                  </div>
+                ) : (
+                  <Input
+                    label="Who are you here to see?"
+                    type="text"
+                    required
+                    placeholder="e.g. Mr. Tunde, Programs Team, or Co-working"
+                    value={hostName}
+                    onChange={(e) => setHostName(e.target.value)}
+                  />
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                   <Input
                     label="Full Name"
                     type="text"
                     required
+                    autoFocus
                     placeholder="e.g. Adebayo Ogunlesi"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                   />
 
                   <Input
-                    label="Phone Number"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
+                    label="Email Address"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
                     required
-                    placeholder="e.g. 0803 123 4567"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    placeholder="e.g. adebayo@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                   />
                 </div>
 
                 <Input
-                  label="Who are you here to see?"
-                  type="text"
-                  required
-                  placeholder="e.g. Mr. Tunde, Programs Team, or Co-working"
-                  value={newHostName}
-                  onChange={(e) => setNewHostName(e.target.value)}
+                  label="Phone Number (Optional)"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="e.g. 0803 123 4567"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
                 />
 
-                <div className="flex items-center justify-end gap-2.5 pt-1.5">
-                  <Button type="button" variant="secondary" onClick={resetFlow} className="min-h-[44px]">
-                    Clear
-                  </Button>
-                  <Button type="submit" isLoading={loading} className="px-7 min-h-[44px]">
-                    {loading ? 'Clocking in...' : 'Clock In'}
-                  </Button>
+                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E6ECF2] text-xs text-[#475569] flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-[#34526E] flex-shrink-0" />
+                  <span>
+                    We will send a clock-out reminder to your email if you are still signed in after 30 minutes.
+                  </span>
                 </div>
 
-                <div className="pt-3.5 border-t border-[#E6ECF2]">
-                  <button
+                <div className="flex items-center justify-end gap-2.5 pt-1.5 border-t border-[#E6ECF2]">
+                  <Button
                     type="button"
-                    onClick={() => {
-                      setMode('returning-lookup');
-                      setErrorMessage(null);
-                    }}
-                    className="w-full min-h-[46px] p-3 rounded-xl bg-[#EEF3F7] hover:bg-[#E2ECF4] border border-[#DCE6EE] text-center transition"
+                    variant="secondary"
+                    onClick={() => router.replace('/')}
+                    className="min-h-[44px]"
                   >
-                    <span className="text-sm sm:text-base font-bold text-[#1E3A54]">
-                      Already registered? For registered users &rarr;
-                    </span>
-                  </button>
+                    Back
+                  </Button>
+                  <Button type="submit" isLoading={loading} className="px-8 min-h-[44px]">
+                    {loading ? 'Clocking in...' : 'Clock In'}
+                  </Button>
                 </div>
               </form>
             )}
 
-            {/* 2. RETURNING VISITOR: REGISTERED PHONE NUMBER ENTRY */}
-            {mode === 'returning-lookup' && (
-              <form onSubmit={handleLookup} className="space-y-4">
+            {/* 2. CLOCK-OUT LOOKUP (BY EMAIL OR PHONE NUMBER) */}
+            {mode === 'clock-out-lookup' && (
+              <form onSubmit={handleClockOutLookup} className="space-y-4">
                 <Input
-                  label="Enter Your Registered Phone Number"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
+                  label="Enter Your Email Address or Phone Number"
+                  type="text"
                   required
                   autoFocus
-                  placeholder="e.g. 0803 123 4567"
-                  value={lookupPhone}
-                  onChange={(e) => setLookupPhone(e.target.value)}
-                  helperText="Enter your phone number to go directly to Clock In or Clock Out."
+                  placeholder="e.g. adebayo@example.com or 0803 123 4567"
+                  value={lookupIdentifier}
+                  onChange={(e) => setLookupIdentifier(e.target.value)}
+                  helperText="Enter the email address or phone number you used when clocking in today."
                 />
 
                 <div className="flex items-center justify-end gap-2.5 pt-1.5">
@@ -447,23 +451,25 @@ function CheckInFlow() {
                   </Button>
                 </div>
 
-                <div className="pt-3.5 border-t border-[#E6ECF2] text-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('new');
-                      setErrorMessage(null);
-                    }}
-                    className="inline-flex items-center justify-center min-h-[44px] px-3 text-sm sm:text-base font-semibold text-[#34526E] hover:text-[#1E3A54] underline underline-offset-4 transition"
+                <div className="pt-3.5 border-t border-[#E6ECF2] flex flex-col sm:flex-row items-center justify-between gap-2 text-center">
+                  <Link
+                    href="/"
+                    className="text-sm font-semibold text-[#34526E] hover:text-[#1E3A54] underline underline-offset-4 transition"
                   >
-                    If you&apos;re new here, click here
-                  </button>
+                    Arriving now? Clock In
+                  </Link>
+                  <Link
+                    href="/my-visits"
+                    className="text-sm font-semibold text-[#34526E] hover:text-[#1E3A54] underline underline-offset-4 transition"
+                  >
+                    My Visit History
+                  </Link>
                 </div>
               </form>
             )}
 
-            {/* 3A. ALREADY CLOCKED IN TODAY -> DIRECT 1-TAP CLOCK OUT */}
-            {mode === 'returning-checkout' && lookupResult && (
+            {/* 3. DIRECT 1-TAP CLOCK OUT CONFIRMATION (SHOWS FULL NAME, PHONE MASKED) */}
+            {mode === 'clock-out-confirm' && lookupResult && (
               <div className="space-y-5 text-center py-2 sm:py-5">
                 <div className="p-5 sm:p-8 rounded-2xl bg-[#EEF3F7] border border-[#DCE6EE] space-y-2.5 sm:space-y-3">
                   <div className="text-xs font-semibold uppercase tracking-[0.08em] text-[#34526E]">
@@ -473,9 +479,15 @@ function CheckInFlow() {
                     Ready to Clock Out?
                   </h2>
                   <p className="text-sm sm:text-base text-[#475569]">
-                    <span className="font-semibold text-[#111827]">{lookupResult.maskedName}</span>
-                    {' · '}
-                    <span className="font-mono font-semibold">{lookupResult.maskedPhone}</span>
+                    <span className="font-semibold text-[#111827]">
+                      {lookupResult.fullName || lookupResult.maskedName}
+                    </span>
+                    {lookupResult.maskedPhone !== 'Not provided' && (
+                      <>
+                        {' · '}
+                        <span className="font-mono font-semibold">{lookupResult.maskedPhone}</span>
+                      </>
+                    )}
                   </p>
                   <div className="flex flex-wrap justify-center items-center gap-3 sm:gap-4 text-xs sm:text-base text-[#475569] pt-1">
                     <span className="inline-flex items-center gap-1.5">
@@ -502,7 +514,7 @@ function CheckInFlow() {
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={handleBackFromReturning}
+                    onClick={() => router.replace('/')}
                     className="w-full sm:w-auto px-6 py-3 min-h-[48px] sm:min-h-[52px] text-base"
                   >
                     Cancel
@@ -511,80 +523,59 @@ function CheckInFlow() {
               </div>
             )}
 
-            {/* 3B. REGISTERED VISITOR NOT CLOCKED IN TODAY -> DIRECT CLOCK IN (ONLY WHO THEY ARE HERE TO SEE) */}
-            {mode === 'returning-checkin' && lookupResult && (
-              <form onSubmit={handleDirectClockIn} className="space-y-4">
-                <div className="p-3.5 sm:p-5 rounded-2xl bg-[#EEF3F7] border border-[#DCE6EE] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#34526E]">
-                      Welcome back to {HUB_NAME}
-                    </div>
-                    <div className="text-lg sm:text-xl font-bold text-[#111827] mt-0.5">
-                      {lookupResult.maskedName}
-                    </div>
-                    <div className="text-xs text-[#6B7A8C] font-mono mt-0.5">
-                      {lookupResult.maskedPhone}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
-                    <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-xs font-semibold bg-white text-[#475569] border border-[#DCE3EB]">
-                      Clocked Out
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-[#475569]">
-                      <Clock className="w-3.5 h-3.5 text-[#34526E]" />
-                      {formatTime(new Date())}
-                    </span>
-                  </div>
-                </div>
-
-                <Input
-                  label="Who are you here to see?"
-                  type="text"
-                  required
-                  autoFocus
-                  placeholder="e.g. Mr. Tunde, Programs Team, or Co-working"
-                  value={returningHostName}
-                  onChange={(e) => setReturningHostName(e.target.value)}
-                />
-
-                <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs sm:text-sm text-amber-900 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-700 flex-shrink-0" />
-                  <span>Remember that you must clock out before leaving.</span>
-                </div>
-
-                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E6ECF2]">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={handleBackFromReturning}
-                    className="min-h-[44px]"
-                  >
-                    Back
-                  </Button>
-                  <Button type="submit" isLoading={loading} className="px-8 min-h-[44px]">
-                    {loading ? 'Clocking in...' : 'Clock In'}
-                  </Button>
-                </div>
-              </form>
-            )}
-
-            {/* 4. FULL-SCREEN WELCOME / CLOCK-OUT CONFIRMATION (FITS CLEANLY ON MOBILE) */}
+            {/* 4. FULL-SCREEN WELCOME / CLOCK-OUT CONFIRMATION */}
             {mode === 'success' && successInfo && (
               <div className="fixed inset-0 z-50 bg-[#F7F9FB] flex flex-col p-4 sm:p-10 overflow-y-auto">
-                <div className="my-auto w-full max-w-4xl mx-auto bg-white rounded-3xl border border-[#E6ECF2] p-5 sm:p-12 lg:p-16 text-center space-y-4 sm:space-y-6 shadow-sm">
+                <div className="my-auto w-full max-w-4xl mx-auto bg-white rounded-3xl border border-[#E6ECF2] p-5 sm:p-12 lg:p-14 text-center space-y-4 sm:space-y-6 shadow-sm">
                   <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-full bg-[#34526E] text-white flex items-center justify-center mx-auto">
                     <CheckCircle2 className="w-8 h-8 sm:w-11 sm:h-11" />
                   </div>
 
                   <div className="space-y-3 sm:space-y-4">
-                    <h2 className="text-2xl sm:text-5xl lg:text-6xl font-extrabold text-[#111827] leading-[1.12] tracking-tight">
+                    <h2 className="text-2xl sm:text-5xl font-extrabold text-[#111827] leading-[1.12] tracking-tight">
                       {successInfo.title}
                     </h2>
 
-                    <div className="p-3.5 sm:p-5 rounded-2xl bg-[#EEF3F7] border border-[#DCE6EE] text-sm sm:text-xl font-medium text-[#1E3A54] max-w-3xl mx-auto leading-relaxed">
+                    <div className="p-3.5 sm:p-5 rounded-2xl bg-[#EEF3F7] border border-[#DCE6EE] text-sm sm:text-lg font-medium text-[#1E3A54] max-w-3xl mx-auto leading-relaxed">
                       {successInfo.reminder}
                     </div>
                   </div>
+
+                  {/* Eligible (> 3 different days) or Already Registered -> Visit History CTA */}
+                  {successInfo.status === 'CHECKED_IN' && successInfo.eligibleToRegister && (
+                    <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 max-w-2xl mx-auto space-y-2.5">
+                      <div className="text-sm sm:text-base font-bold text-emerald-900 flex items-center justify-center gap-2">
+                        <UserCheck className="w-5 h-5 text-emerald-700" />
+                        You have visited on {successInfo.distinctVisitDays} different days!
+                      </div>
+                      <p className="text-xs sm:text-sm text-emerald-800">
+                        You are now eligible to register and view your personal Visit History Dashboard.
+                      </p>
+                      <Button
+                        type="button"
+                        onClick={handleRegisterAndOpenHistory}
+                        isLoading={registeringDashboard}
+                        className="mt-1"
+                      >
+                        <History className="w-4 h-4" />
+                        {registeringDashboard ? 'Registering...' : 'Register & View Visit History'}
+                      </Button>
+                    </div>
+                  )}
+
+                  {successInfo.status === 'CHECKED_IN' &&
+                    successInfo.isRegistered &&
+                    successInfo.visitorIdentifier && (
+                      <div>
+                        <Link
+                          href={`/my-visits?id=${encodeURIComponent(successInfo.visitorIdentifier)}`}
+                          className="inline-flex items-center gap-2 text-sm font-semibold text-[#34526E] hover:underline"
+                        >
+                          <History className="w-4 h-4" />
+                          View My Visit History Dashboard
+                        </Link>
+                      </div>
+                    )}
 
                   <div className="inline-flex flex-wrap justify-center items-center gap-2.5 sm:gap-4 px-4 sm:px-5 py-2.5 bg-[#F9FBFC] border border-[#E6ECF2] rounded-2xl text-xs sm:text-base font-semibold text-[#1F2937]">
                     <span className="inline-flex items-center gap-1.5">

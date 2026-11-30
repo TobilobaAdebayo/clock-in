@@ -11,7 +11,9 @@ import { Badge, Button, Card, Modal, Pagination } from '../ui';
 interface Visitor {
   id: string;
   fullName: string;
+  email?: string | null;
   phoneNumber: string | null;
+  isRegistered?: boolean;
   createdAt: string;
   hasActiveSession?: boolean;
   activeSession?: {
@@ -32,7 +34,9 @@ interface VisitorProfileDetail {
   visitor: {
     id: string;
     fullName: string;
+    email?: string | null;
     phoneNumber: string | null;
+    isRegistered?: boolean;
     createdAt: string;
   };
   stats: {
@@ -396,14 +400,23 @@ function VisitorsDirectoryContent() {
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="p-4 rounded-xl bg-[#F9FBFC] border border-[#E6ECF2] flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-xs text-[#6B7A8C]">Phone Number</div>
-                <div className="font-mono text-sm font-semibold text-[#111827] mt-0.5">
-                  {modalProfile.visitor.phoneNumber || 'Not provided'}
+            <div className="p-4 rounded-xl bg-[#F9FBFC] border border-[#E6ECF2] flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap gap-6">
+                <div>
+                  <div className="text-xs text-[#6B7A8C]">Email Address</div>
+                  <div className="text-sm font-semibold text-[#111827] mt-0.5">
+                    {modalProfile.visitor.email || 'Not provided'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-[#6B7A8C]">Phone Number</div>
+                  <div className="font-mono text-sm font-semibold text-[#111827] mt-0.5">
+                    {modalProfile.visitor.phoneNumber || 'Not provided'}
+                  </div>
                 </div>
               </div>
-              <div>
+              <div className="flex items-center gap-2">
+                {modalProfile.visitor.isRegistered && <Badge tone="info">Registered</Badge>}
                 {modalProfile.stats.currentlyCheckedIn ? (
                   <Badge tone="success">Active Session</Badge>
                 ) : (

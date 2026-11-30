@@ -1,6 +1,11 @@
 import { Visitor, Prisma, Attendance } from '@prisma/client';
 import { prisma } from '../../shared/db/prisma.js';
-import { getDayBounds, getWeekBounds, getMonthBounds } from '../../shared/utils/time.js';
+import {
+  formatDateInTimezone,
+  getDayBounds,
+  getWeekBounds,
+  getMonthBounds,
+} from '../../shared/utils/time.js';
 import { env } from '../../config/env.js';
 
 export class VisitorsRepository {
@@ -10,6 +15,15 @@ export class VisitorsRepository {
   ): Promise<Visitor | null> {
     return tx.visitor.findUnique({
       where: { phoneNumber },
+    });
+  }
+
+  async findByEmail(
+    email: string,
+    tx: Prisma.TransactionClient = prisma,
+  ): Promise<Visitor | null> {
+    return tx.visitor.findUnique({
+      where: { email: email.trim().toLowerCase() },
     });
   }
 
@@ -37,20 +51,55 @@ export class VisitorsRepository {
   async create(
     data: {
       fullName: string;
+      email?: string | null;
       phoneNumber?: string | null;
+      isRegistered?: boolean;
     },
     tx: Prisma.TransactionClient = prisma,
   ): Promise<Visitor> {
     return tx.visitor.create({
       data: {
         fullName: data.fullName,
+        email: data.email ? data.email.trim().toLowerCase() : null,
         phoneNumber: data.phoneNumber ?? null,
+        isRegistered: data.isRegistered ?? false,
       },
     });
   }
 
+  async update(
+    id: string,
+    data: Prisma.VisitorUpdateInput,
+    tx: Prisma.TransactionClient = prisma,
+  ): Promise<Visitor> {
+    return tx.visitor.update({
+      where: { id },
+      data,
+    });
+  }
+
   /**
-   * Paginated directory search matching partial name or phone number,
+   * Counts how many distinct calendar days (in the workspace timezone) a visitor has signed in.
+   */
+  async countDistinctVisitDays(
+    visitorId: string,
+    timezone: string = env.WORKSPACE_TIMEZONE,
+    tx: Prisma.TransactionClient = prisma,
+  ): Promise<number> {
+    const rows = await tx.attendance.findMany({
+      where: { visitorId },
+      select: { checkIn: true },
+    });
+
+    const uniqueDays = new Set<string>();
+    for (const row of rows) {
+      uniqueDays.add(formatDateInTimezone(row.checkIn, timezone));
+    }
+    return uniqueDays.size;
+  }
+
+  /**
+   * Paginated directory search matching partial name, email, or phone number,
    * with optional active-session status filter (FR-11).
    */
   async findManyPaginated(params: {
@@ -68,6 +117,12 @@ export class VisitorsRepository {
       where.OR = [
         {
           fullName: {
+            contains: cleanSearch,
+            mode: 'insensitive',
+          },
+        },
+        {
+          email: {
             contains: cleanSearch,
             mode: 'insensitive',
           },

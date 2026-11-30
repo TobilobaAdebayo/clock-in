@@ -11,7 +11,9 @@ describe('Public Visitor Check-In & Check-Out Flow (M2 Integration)', () => {
   const mockVisitor = {
     id: 'visitor-uuid-1',
     fullName: 'Tobi Lawson',
+    email: 'tobi@example.com',
     phoneNumber: '+2348123456789',
+    isRegistered: false,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -22,6 +24,7 @@ describe('Public Visitor Check-In & Check-Out Flow (M2 Integration)', () => {
     hostName: 'Mr. Tunde',
     checkIn: new Date(),
     checkOut: null,
+    reminderSentAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -34,10 +37,12 @@ describe('Public Visitor Check-In & Check-Out Flow (M2 Integration)', () => {
       }
       return cb;
     });
+    vi.spyOn(visitorsRepository, 'countDistinctVisitDays').mockResolvedValue(1);
   });
 
   describe('FR-01 & FR-04: Guest Registration & Automatic Check-In', () => {
-    it('registers a new visitor and immediately creates an active attendance session', async () => {
+    it('registers a new visitor with mandatory email (phone optional) and immediately creates an active attendance session', async () => {
+      vi.spyOn(visitorsRepository, 'findByEmail').mockResolvedValue(null);
       vi.spyOn(visitorsRepository, 'findByPhoneNumber').mockResolvedValue(null);
       vi.spyOn(visitorsRepository, 'create').mockResolvedValue(mockVisitor);
       vi.spyOn(attendanceRepository, 'findActiveByVisitorId').mockResolvedValue(null);
@@ -47,24 +52,27 @@ describe('Public Visitor Check-In & Check-Out Flow (M2 Integration)', () => {
         .post('/api/v1/public/visitors/register')
         .send({
           fullName: 'Tobi Lawson',
+          email: 'tobi@example.com',
           phoneNumber: '08123456789',
         });
 
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
       expect(res.body.data.visitor).toHaveProperty('id', 'visitor-uuid-1');
+      expect(res.body.data.visitor).toHaveProperty('email', 'tobi@example.com');
       expect(res.body.data.visitor).toHaveProperty('phoneNumber', '+2348123456789'); // Normalized
       expect(res.body.data.attendance).toHaveProperty('status', 'CHECKED_IN');
       expect(res.body.data.attendance).toHaveProperty('checkIn');
     });
 
-    it('rejects registration if the phone number already exists', async () => {
-      vi.spyOn(visitorsRepository, 'findByPhoneNumber').mockResolvedValue(mockVisitor);
+    it('rejects registration if the email or phone number already exists', async () => {
+      vi.spyOn(visitorsRepository, 'findByEmail').mockResolvedValue(mockVisitor);
 
       const res = await request(app)
         .post('/api/v1/public/visitors/register')
         .send({
           fullName: 'Tobi Lawson',
+          email: 'tobi@example.com',
           phoneNumber: '08123456789',
         });
 
@@ -73,11 +81,12 @@ describe('Public Visitor Check-In & Check-Out Flow (M2 Integration)', () => {
       expect(res.body.error.code).toBe('CONFLICT');
     });
 
-    it('rejects registration with invalid phone or name', async () => {
+    it('rejects registration with invalid email, phone, or name', async () => {
       const res = await request(app)
         .post('/api/v1/public/visitors/register')
         .send({
           fullName: 'T',
+          email: 'not-an-email',
           phoneNumber: '123',
         });
 
@@ -86,11 +95,12 @@ describe('Public Visitor Check-In & Check-Out Flow (M2 Integration)', () => {
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
 
-    it('requires a phone number when registering through the public landing portal', async () => {
+    it('requires an email address when registering through the public portal', async () => {
       const res = await request(app)
         .post('/api/v1/public/visitors/register')
         .send({
           fullName: 'Tobi Lawson',
+          phoneNumber: '08123456789',
         });
 
       expect(res.status).toBe(400);
@@ -100,7 +110,7 @@ describe('Public Visitor Check-In & Check-Out Flow (M2 Integration)', () => {
   });
 
   describe('FR-03 & FR-07: Returning Visitor Lookup & Privacy Protection', () => {
-    it('returns masked hint and signed lookup token without exposing full profile details', async () => {
+    it('returns visitor full name while keeping phone number masked and issuing signed tokens', async () => {
       vi.spyOn(visitorsRepository, 'findByPhoneNumber').mockResolvedValue(mockVisitor);
       vi.spyOn(attendanceRepository, 'findActiveByVisitorId').mockResolvedValue(mockOpenAttendance);
 
@@ -110,9 +120,9 @@ describe('Public Visitor Check-In & Check-Out Flow (M2 Integration)', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      // Privacy check: Never returns raw full name or unmasked phone number
-      expect(res.body.data).not.toHaveProperty('fullName');
-      expect(res.body.data.maskedName).toBe('T*** L*****');
+      // Name is shown to the returning visitor, while raw phone number stays hidden/masked
+      expect(res.body.data.fullName).toBe('Tobi Lawson');
+      expect(res.body.data).not.toHaveProperty('phoneNumber');
       expect(res.body.data.maskedPhone).toContain('****');
       expect(res.body.data).toHaveProperty('lookupToken');
       expect(res.body.data).toHaveProperty('checkOutToken');

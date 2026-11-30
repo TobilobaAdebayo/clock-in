@@ -46,7 +46,9 @@ describe('SECURITY Role RBAC & Front-Desk Check-In/Out', () => {
       const record: Visitor = {
         id: `vis-sec-${visitors.length + 1}`,
         fullName: data.fullName,
+        email: data.email ?? null,
         phoneNumber: data.phoneNumber ?? null,
+        isRegistered: data.isRegistered ?? false,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -64,6 +66,7 @@ describe('SECURITY Role RBAC & Front-Desk Check-In/Out', () => {
         hostName: hostName ?? null,
         checkIn: new Date(),
         checkOut: null,
+        reminderSentAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
