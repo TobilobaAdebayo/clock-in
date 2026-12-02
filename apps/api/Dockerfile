@@ -32,9 +32,10 @@ RUN pnpm --filter @clock-in/api --prod deploy /prod/api \
  && cp /app/apps/api/docker-entrypoint.sh /prod/api/docker-entrypoint.sh \
  && chmod +x /prod/api/docker-entrypoint.sh
 
-# Regenerate Prisma client inside the deployed production bundle
+# Regenerate Prisma client inside the deployed production bundle using the workspace's installed Prisma CLI
 WORKDIR /prod/api
-RUN ./node_modules/.bin/prisma generate --schema=./prisma/schema.prisma || npx --yes prisma@6.4.1 generate --schema=./prisma/schema.prisma
+RUN /app/apps/api/node_modules/.bin/prisma generate --schema=./prisma/schema.prisma \
+ && node --input-type=module -e "import { PrismaClient } from '@prisma/client'; new PrismaClient({ datasources: { db: { url: 'postgresql://u:p@localhost:5432/db' } } }); console.log('PrismaClient verified');"
 
 # ==============================================================================
 # Stage 3: Minimal non-root production runtime
