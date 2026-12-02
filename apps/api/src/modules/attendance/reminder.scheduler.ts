@@ -150,7 +150,7 @@ export function startClockOutReminderJob(): NodeJS.Timeout | null {
   if (env.NODE_ENV === 'test') return null;
 
   console.info(
-    `[ClockOutReminder] Scheduler active (threshold=${REMINDER_AFTER_MINUTES}m, poll=${POLL_INTERVAL_MS / 1000}s, smtp=${emailService.isConfigured() ? `${env.SMTP_HOST}:${env.SMTP_PORT}` : 'NOT CONFIGURED'})`,
+    `[ClockOutReminder] Scheduler active (threshold=${REMINDER_AFTER_MINUTES}m, poll=${POLL_INTERVAL_MS / 1000}s, mail=${emailService.getProviderLabel()})`,
   );
 
   const runTick = () => {

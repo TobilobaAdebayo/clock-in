@@ -8,13 +8,37 @@ export interface ClockOutReminderEmailParams {
   checkOutToken?: string;
 }
 
+export type EmailDeliveryMode = 'brevo' | 'resend' | 'smtp' | 'console';
+
+function parseFromHeader(rawFrom: string, fallbackName: string): { name: string; email: string } {
+  const trimmed = rawFrom.trim().replace(/^["']|["']$/g, '');
+  const match = trimmed.match(/^(.*)<([^>]+)>$/);
+  if (match) {
+    const name = match[1].trim().replace(/^["']|["']$/g, '') || fallbackName;
+    const email = match[2].trim();
+    return { name, email };
+  }
+  return { name: fallbackName, email: trimmed };
+}
+
 class EmailService {
-  isConfigured(): boolean {
+  private hasSmtp(): boolean {
     return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
   }
 
+  isConfigured(): boolean {
+    return Boolean(env.BREVO_API_KEY || env.RESEND_API_KEY || this.hasSmtp());
+  }
+
+  getProviderLabel(): string {
+    if (env.BREVO_API_KEY) return 'brevo-https';
+    if (env.RESEND_API_KEY) return 'resend-https';
+    if (this.hasSmtp()) return `${env.SMTP_HOST}:${env.SMTP_PORT}`;
+    return 'NOT CONFIGURED';
+  }
+
   private getTransporter() {
-    if (!this.isConfigured()) {
+    if (!this.hasSmtp()) {
       return null;
     }
 
@@ -32,7 +56,7 @@ class EmailService {
     });
   }
 
-  async sendClockOutReminder(params: ClockOutReminderEmailParams): Promise<{ delivered: boolean; mode: 'smtp' | 'console' }> {
+  async sendClockOutReminder(params: ClockOutReminderEmailParams): Promise<{ delivered: boolean; mode: EmailDeliveryMode }> {
     const baseUrl = env.APP_PUBLIC_URL.replace(/\/$/, '');
     const clockOutUrl = params.checkOutToken
       ? `${baseUrl}/check-in?mode=clock-out&token=${encodeURIComponent(params.checkOutToken)}`
@@ -69,11 +93,66 @@ class EmailService {
       </div>
     `;
 
+    // 1. Brevo Transactional HTTPS API (port 443 — works on Render Free & all cloud hosts)
+    if (env.BREVO_API_KEY) {
+      const sender = parseFromHeader(env.SMTP_FROM, env.WORKSPACE_NAME);
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': env.BREVO_API_KEY,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify({
+          sender,
+          to: [{ email: params.to, name: params.visitorName }],
+          subject,
+          htmlContent: html,
+          textContent: text,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.text().catch(() => '');
+        throw new Error(`Brevo API error (${response.status}): ${errorBody}`);
+      }
+
+      return { delivered: true, mode: 'brevo' };
+    }
+
+    // 2. Resend HTTPS API (port 443)
+    if (env.RESEND_API_KEY) {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: env.SMTP_FROM,
+          to: [params.to],
+          subject,
+          html,
+          text,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.text().catch(() => '');
+        throw new Error(`Resend API error (${response.status}): ${errorBody}`);
+      }
+
+      return { delivered: true, mode: 'resend' };
+    }
+
+    // 3. Standard SMTP fallback (local dev or hosts that allow outbound port 587)
     const transporter = this.getTransporter();
     if (!transporter) {
       if (env.NODE_ENV !== 'test') {
         console.warn(
-          `[EmailService] SMTP credentials (SMTP_HOST, SMTP_USER, SMTP_PASS) are not configured — real email was NOT sent to ${params.to}. Add SMTP settings to apps/api/.env to send live emails.`,
+          `[EmailService] No email provider configured (set BREVO_API_KEY, RESEND_API_KEY, or SMTP_*). Real email was NOT sent to ${params.to}.`,
         );
       }
       return { delivered: false, mode: 'console' };
