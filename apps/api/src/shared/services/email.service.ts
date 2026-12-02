@@ -9,8 +9,12 @@ export interface ClockOutReminderEmailParams {
 }
 
 class EmailService {
+  isConfigured(): boolean {
+    return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
+  }
+
   private getTransporter() {
-    if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASS) {
+    if (!this.isConfigured()) {
       return null;
     }
 
@@ -18,6 +22,9 @@ class EmailService {
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
       secure: env.SMTP_SECURE,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
       auth: {
         user: env.SMTP_USER,
         pass: env.SMTP_PASS,

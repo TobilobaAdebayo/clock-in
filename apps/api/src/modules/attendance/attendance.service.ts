@@ -8,6 +8,7 @@ import { normalizePhoneNumber } from '../../shared/utils/phone.js';
 import { getDayBounds } from '../../shared/utils/time.js';
 import { env } from '../../config/env.js';
 import { ConflictError, BadRequestError, NotFoundError } from '../../shared/errors/app-error.js';
+import { scheduleClockOutReminderCheck } from './reminder.scheduler.js';
 
 export class AttendanceService {
   constructor(
@@ -50,7 +51,9 @@ export class AttendanceService {
           }
         }
 
-        return await this.repo.create(visitorId, tx, hostName);
+        const created = await this.repo.create(visitorId, tx, hostName);
+        scheduleClockOutReminderCheck();
+        return created;
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -253,6 +256,7 @@ export class AttendanceService {
         }
 
         const attendance = await this.repo.create(visitor.id, tx, cleanHost);
+        scheduleClockOutReminderCheck();
 
         await this.audit.record(
           {

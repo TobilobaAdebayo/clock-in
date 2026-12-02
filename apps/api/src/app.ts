@@ -9,6 +9,7 @@ import { requestIdMiddleware } from './shared/middleware/request-id.js';
 import { notFoundHandler } from './shared/middleware/not-found.js';
 import { errorHandler } from './shared/middleware/error-handler.js';
 import { rootRouter, v1Router } from './routes/index.js';
+import { triggerClockOutRemindersIfDue } from './modules/attendance/reminder.scheduler.js';
 
 export const createApp = (): Express => {
   const app = express();
@@ -70,7 +71,11 @@ export const createApp = (): Express => {
   });
   app.use('/api/', globalLimiter);
 
-  // Mount routes
+  // Mount routes (opportunistically trigger overdue 30-min reminders if due, non-blocking)
+  app.use((_req: Request, _res: Response, next: NextFunction) => {
+    triggerClockOutRemindersIfDue();
+    next();
+  });
   app.use('/', rootRouter);
   app.use('/api/v1', v1Router);
 
