@@ -7,7 +7,7 @@ import { apiClient } from '../../lib/api-client';
 import { useAuth } from '../../lib/auth-context';
 import { formatDayAndDate, formatTime } from '../../lib/format-date';
 import { PageHeader } from '../layout';
-import { Badge, Button, Card, Input, Modal, Pagination } from '../ui';
+import { Badge, Button, Card, Input, Modal } from '../ui';
 
 interface AttendanceItem {
   id: string;
@@ -24,7 +24,6 @@ interface AttendanceItem {
 export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admin' }) {
   const { user } = useAuth();
   const [records, setRecords] = useState<AttendanceItem[]>([]);
-  const [meta, setMeta] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
   const [status, setStatus] = useState<string>('ALL');
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -49,12 +48,12 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
   const showManualCheckIn =
     user?.role === 'RECEPTIONIST' || user?.role === 'SUPER_ADMIN';
 
-  const fetchAttendance = async (page = 1) => {
+  const fetchAttendance = async () => {
     try {
       setLoading(true);
       const queryParams = new URLSearchParams({
-        page: String(page),
-        limit: '10',
+        page: '1',
+        limit: '100',
         ...(status !== 'ALL' ? { status } : {}),
         ...(search ? { search } : {}),
         ...(startDate ? { startDate: new Date(`${startDate}T00:00:00`).toISOString() } : {}),
@@ -63,7 +62,6 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
 
       const res = await apiClient<AttendanceItem[]>(`/api/v1/attendance?${queryParams.toString()}`);
       setRecords(res.data || []);
-      if ((res as any).meta) setMeta((res as any).meta);
     } catch (err) {
       console.error(err);
     } finally {
@@ -72,7 +70,7 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
   };
 
   useEffect(() => {
-    fetchAttendance(1);
+    fetchAttendance();
   }, [status, search, startDate, endDate]);
 
   const openManualCheckInModal = () => {
@@ -101,7 +99,7 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
       });
       setShowManualModal(false);
       setSuccessMsg(`${manualFullName.trim()} has been clocked in.`);
-      fetchAttendance(1);
+      fetchAttendance();
     } catch (err: any) {
       setManualError(err.message || 'Failed to clock in visitor.');
     } finally {
@@ -119,7 +117,7 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
         method: 'POST',
       });
       setSuccessMsg(`${item.visitor.fullName} has been clocked out.`);
-      fetchAttendance(meta.page);
+      fetchAttendance();
     } catch (err: any) {
       setActionError(err.message || 'Failed to clock out visitor.');
     } finally {
@@ -254,8 +252,8 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
       </Card>
 
       <Card className="overflow-hidden">
-        {/* Mobile Stacked Cards (no horizontal scrolling; Action button always fully visible) */}
-        <div className="md:hidden divide-y divide-[#EEF2F6]">
+        {/* Mobile & Tablet Stacked Cards (no horizontal scrolling; Action button always fully visible) */}
+        <div className="lg:hidden divide-y divide-[#EEF2F6]">
           {loading ? (
             <div className="px-4 py-8 text-center text-sm text-[#6B7A8C]">
               Loading attendance records...
@@ -341,38 +339,38 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
           )}
         </div>
 
-        {/* Desktop Table */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left text-sm text-[#475569]">
-            <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[11px] uppercase tracking-wider font-semibold">
+        {/* Laptop & Desktop Table (fits full width without horizontal scroll) */}
+        <div className="hidden lg:block">
+          <table className="w-full text-left text-[13px] text-[#475569]">
+            <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[10.5px] uppercase tracking-wider font-semibold">
               <tr>
-                <th className="px-6 py-4 whitespace-nowrap">Visitor</th>
-                <th className="px-6 py-4 whitespace-nowrap">Phone Number</th>
-                <th className="px-6 py-4 whitespace-nowrap">Here To See</th>
-                <th className="px-6 py-4 whitespace-nowrap">Day &amp; Date</th>
-                <th className="px-6 py-4 whitespace-nowrap">Time In</th>
-                <th className="px-6 py-4 whitespace-nowrap">Time Out</th>
-                <th className="px-6 py-4 whitespace-nowrap">Status</th>
-                <th className="px-6 py-4 whitespace-nowrap text-right">Action</th>
+                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Visitor</th>
+                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Phone</th>
+                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Here To See</th>
+                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Day &amp; Date</th>
+                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Time In</th>
+                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Time Out</th>
+                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Status</th>
+                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEF2F6]">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-8 text-center text-[#6B7A8C]">
+                  <td colSpan={8} className="px-4 py-8 text-center text-[#6B7A8C]">
                     Loading attendance records...
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-8 text-center text-[#6B7A8C]">
+                  <td colSpan={8} className="px-4 py-8 text-center text-[#6B7A8C]">
                     No matching attendance records found.
                   </td>
                 </tr>
               ) : (
                 records.map((item) => (
                   <tr key={item.id} className="hover:bg-[#F9FBFC] transition">
-                    <td className="px-6 py-4 font-semibold text-[#111827] whitespace-nowrap">
+                    <td className="px-3 xl:px-4 py-3 font-semibold text-[#111827] max-w-[160px] break-words">
                       <Link
                         href={`${basePath}/visitors/${item.visitor.id}`}
                         className="hover:text-[#34526E]"
@@ -380,27 +378,27 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
                         {item.visitor.fullName}
                       </Link>
                     </td>
-                    <td className="px-6 py-4 font-mono text-xs whitespace-nowrap">
+                    <td className="px-3 xl:px-4 py-3 font-mono text-xs whitespace-nowrap">
                       {item.visitor.phoneNumber || '—'}
                     </td>
-                    <td className="px-6 py-4 text-[#1F2937] whitespace-nowrap">
+                    <td className="px-3 xl:px-4 py-3 text-[#1F2937] max-w-[150px] break-words">
                       {item.hostName || '—'}
                     </td>
-                    <td className="px-6 py-4 font-medium text-[#1F2937] whitespace-nowrap">
+                    <td className="px-3 xl:px-4 py-3 font-medium text-[#1F2937] whitespace-nowrap">
                       {formatDayAndDate(item.checkIn)}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">{formatTime(item.checkIn)}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 xl:px-4 py-3 whitespace-nowrap">{formatTime(item.checkIn)}</td>
+                    <td className="px-3 xl:px-4 py-3 whitespace-nowrap">
                       {item.checkOut ? formatTime(item.checkOut) : '—'}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 xl:px-4 py-3 whitespace-nowrap">
                       {item.checkOut ? (
                         <Badge tone="neutral">Clocked Out</Badge>
                       ) : (
                         <Badge tone="success">Active</Badge>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                    <td className="px-3 xl:px-4 py-3 whitespace-nowrap text-right">
                       {!item.checkOut && showManualCheckIn ? (
                         <Button
                           type="button"
@@ -422,14 +420,6 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
             </tbody>
           </table>
         </div>
-
-        <Pagination
-          page={meta.page}
-          totalPages={meta.totalPages}
-          total={meta.total}
-          label="records"
-          onPageChange={(nextPage) => fetchAttendance(nextPage)}
-        />
       </Card>
 
       {/* Staff Manual Clock-In Popup Modal (Receptionist & Super Admin) */}

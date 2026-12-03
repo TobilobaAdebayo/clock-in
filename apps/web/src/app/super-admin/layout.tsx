@@ -55,7 +55,7 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar sectionLabel="Dare Adeboye Innovation Hub · Super Admin" />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full">{children}</main>
+        <main className="flex-1 p-4 sm:p-5 lg:p-6 max-w-7xl w-full">{children}</main>
       </div>
     </div>
   );
