@@ -207,36 +207,59 @@ export class AttendanceService {
   }
 
   /**
-   * Receptionist / Security manual check-in: finds existing visitor by phone (or name when phone is omitted),
+   * Receptionist / Security / Super Admin manual check-in: finds existing visitor by email, phone, or name,
    * or registers them if new, and immediately creates an active attendance session with audit logging.
    */
   async manualCheckIn(
-    input: { fullName: string; phoneNumber?: string | null; hostName?: string | null },
+    input: {
+      fullName: string;
+      email?: string | null;
+      phoneNumber?: string | null;
+      hostName?: string | null;
+    },
     actorId: string,
     actorRole?: Role,
   ) {
     const cleanName = input.fullName.trim();
+    const cleanEmail = input.email?.trim().toLowerCase() || null;
     const cleanHost = input.hostName?.trim() || undefined;
     const rawPhone = input.phoneNumber?.trim();
     const normalizedPhone = rawPhone ? normalizePhoneNumber(rawPhone) : null;
 
     try {
       return await prisma.$transaction(async (tx) => {
-        // Match existing returning visitor by phone when provided, otherwise by exact full name
-        let visitor = normalizedPhone
-          ? await this.visitorRepo.findByPhoneNumber(normalizedPhone, tx)
-          : (await this.visitorRepo.findByFullName(cleanName, tx))[0] || null;
+        // Match existing returning visitor by email first, then phone, then exact full name
+        let visitor = cleanEmail ? await this.visitorRepo.findByEmail(cleanEmail, tx) : null;
+        if (!visitor && normalizedPhone) {
+          visitor = await this.visitorRepo.findByPhoneNumber(normalizedPhone, tx);
+        }
+        if (!visitor && !cleanEmail && !normalizedPhone) {
+          visitor = (await this.visitorRepo.findByFullName(cleanName, tx))[0] || null;
+        }
         let createdNewVisitor = false;
 
         if (!visitor) {
           visitor = await this.visitorRepo.create(
             {
               fullName: cleanName,
+              email: cleanEmail,
               phoneNumber: normalizedPhone,
             },
             tx,
           );
           createdNewVisitor = true;
+        } else {
+          // Backfill email or phone if missing on existing visitor record
+          const updates: { email?: string; phoneNumber?: string } = {};
+          if (cleanEmail && !visitor.email) {
+            updates.email = cleanEmail;
+          }
+          if (normalizedPhone && !visitor.phoneNumber) {
+            updates.phoneNumber = normalizedPhone;
+          }
+          if (Object.keys(updates).length > 0) {
+            visitor = await this.visitorRepo.update(visitor.id, updates, tx);
+          }
         }
 
         const existingActive = await this.repo.findActiveByVisitorId(visitor.id, tx);
@@ -267,6 +290,7 @@ export class AttendanceService {
             newValues: {
               visitorId: visitor.id,
               fullName: visitor.fullName,
+              email: visitor.email,
               phoneNumber: visitor.phoneNumber,
               hostName: cleanHost ?? null,
               createdNewVisitor,

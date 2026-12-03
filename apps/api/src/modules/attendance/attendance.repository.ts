@@ -89,11 +89,12 @@ export class AttendanceRepository {
       where.checkOut = { not: null };
     }
 
-    // Visitor search filter (name, phone, or who they came to see)
+    // Visitor search filter (name, email, phone, or who they came to see)
     if (search && search.trim()) {
       const cleanSearch = search.trim();
       where.OR = [
         { visitor: { fullName: { contains: cleanSearch, mode: 'insensitive' } } },
+        { visitor: { email: { contains: cleanSearch, mode: 'insensitive' } } },
         { visitor: { phoneNumber: { contains: cleanSearch } } },
         { hostName: { contains: cleanSearch, mode: 'insensitive' } },
       ];
@@ -110,6 +111,7 @@ export class AttendanceRepository {
             select: {
               id: true,
               fullName: true,
+              email: true,
               phoneNumber: true,
             },
           },
@@ -134,6 +136,7 @@ export class AttendanceRepository {
           select: {
             id: true,
             fullName: true,
+            email: true,
             phoneNumber: true,
           },
         },

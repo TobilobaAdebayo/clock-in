@@ -28,6 +28,7 @@ interface DashboardData {
     visitor: {
       id: string;
       fullName: string;
+      email?: string | null;
       phoneNumber: string | null;
     };
   }>;
@@ -76,9 +77,10 @@ export function DashboardView({ basePath }: { basePath: '/staff' | '/super-admin
       if (hq && !(item.hostName || '').toLowerCase().includes(hq)) return false;
       if (q) {
         const matchesName = item.visitor.fullName.toLowerCase().includes(q);
+        const matchesEmail = (item.visitor.email || '').toLowerCase().includes(q);
         const matchesPhone = (item.visitor.phoneNumber || '').toLowerCase().includes(q);
         const matchesHost = (item.hostName || '').toLowerCase().includes(q);
-        if (!matchesName && !matchesPhone && !matchesHost) return false;
+        if (!matchesName && !matchesEmail && !matchesPhone && !matchesHost) return false;
       }
       return true;
     });
@@ -175,7 +177,7 @@ export function DashboardView({ basePath }: { basePath: '/staff' | '/super-admin
               <Search className="w-4 h-4 text-[#94A3B8] flex-shrink-0" />
               <input
                 type="text"
-                placeholder="Search recent check-ins by name, phone, or who they came to see..."
+                placeholder="Search recent check-ins by name, email, phone, or who they came to see..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full text-sm text-[#111827] placeholder:text-[#94A3B8] focus:outline-none"
@@ -281,6 +283,11 @@ export function DashboardView({ basePath }: { basePath: '/staff' | '/super-admin
                     >
                       {item.visitor.fullName}
                     </Link>
+                    {item.visitor.email && (
+                      <div className="text-xs text-[#475569] break-all mt-0.5">
+                        {item.visitor.email}
+                      </div>
+                    )}
                     <div className="font-mono text-xs text-[#6B7A8C] mt-0.5">
                       {item.visitor.phoneNumber || 'No phone'}
                     </div>
@@ -323,7 +330,7 @@ export function DashboardView({ basePath }: { basePath: '/staff' | '/super-admin
             <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[11px] uppercase tracking-wider font-semibold">
               <tr>
                 <th className="px-6 py-4 whitespace-nowrap">Visitor</th>
-                <th className="px-6 py-4 whitespace-nowrap">Phone Number</th>
+                <th className="px-6 py-4 whitespace-nowrap">Email &amp; Phone</th>
                 <th className="px-6 py-4 whitespace-nowrap">Here To See</th>
                 <th className="px-6 py-4 whitespace-nowrap">Day &amp; Date</th>
                 <th className="px-6 py-4 whitespace-nowrap">Time In</th>
@@ -354,8 +361,15 @@ export function DashboardView({ basePath }: { basePath: '/staff' | '/super-admin
                         {item.visitor.fullName}
                       </Link>
                     </td>
-                    <td className="px-6 py-4 font-mono text-xs text-[#475569] whitespace-nowrap">
-                      {item.visitor.phoneNumber || '—'}
+                    <td className="px-6 py-4">
+                      <div className="text-xs text-[#1F2937] break-all">
+                        {item.visitor.email || '—'}
+                      </div>
+                      {item.visitor.phoneNumber && (
+                        <div className="font-mono text-[11px] text-[#6B7A8C] whitespace-nowrap mt-0.5">
+                          {item.visitor.phoneNumber}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-[#1F2937] whitespace-nowrap">
                       {item.hostName || '—'}

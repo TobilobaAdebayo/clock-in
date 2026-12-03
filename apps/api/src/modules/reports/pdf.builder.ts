@@ -11,14 +11,15 @@ interface ColumnDef {
 }
 
 const COLUMNS: ColumnDef[] = [
-  { label: 'S/N', x: 40, width: 32 },
-  { label: 'Visitor Name', x: 72, width: 138 },
-  { label: 'Phone Number', x: 210, width: 108 },
-  { label: 'Here To See', x: 318, width: 125 },
-  { label: 'Date', x: 443, width: 100 },
-  { label: 'Time In', x: 543, width: 72 },
-  { label: 'Time Out', x: 615, width: 72 },
-  { label: 'Status', x: 687, width: 115 },
+  { label: 'S/N', x: 40, width: 28 },
+  { label: 'Visitor Name', x: 68, width: 115 },
+  { label: 'Email', x: 183, width: 142 },
+  { label: 'Phone', x: 325, width: 92 },
+  { label: 'Here To See', x: 417, width: 105 },
+  { label: 'Date', x: 522, width: 84 },
+  { label: 'Time In', x: 606, width: 58 },
+  { label: 'Time Out', x: 664, width: 58 },
+  { label: 'Status', x: 722, width: 80 },
 ];
 
 export class PdfReportBuilder {
@@ -108,6 +109,7 @@ export class PdfReportBuilder {
           const values = [
             String(index + 1),
             record.visitor.fullName,
+            record.visitor.email || '—',
             record.visitor.phoneNumber || '—',
             record.hostName || '—',
             dateFormatted,

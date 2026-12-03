@@ -56,6 +56,7 @@ export class ReportsRepository {
           visitor: {
             select: {
               fullName: true,
+              email: true,
               phoneNumber: true,
             },
           },

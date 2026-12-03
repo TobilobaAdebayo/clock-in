@@ -16,6 +16,13 @@ const correctAttendanceSchema = z.object({
 
 const manualCheckInSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(100),
+  email: z
+    .string()
+    .trim()
+    .optional()
+    .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), {
+      message: 'Please provide a valid email address',
+    }),
   phoneNumber: z
     .string()
     .trim()

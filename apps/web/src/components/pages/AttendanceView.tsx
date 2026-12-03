@@ -17,6 +17,7 @@ interface AttendanceItem {
   visitor: {
     id: string;
     fullName: string;
+    email?: string | null;
     phoneNumber: string | null;
   };
 }
@@ -40,6 +41,7 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
   // Staff Manual Clock-In Popup Modal state (Receptionist & Super Admin)
   const [showManualModal, setShowManualModal] = useState(false);
   const [manualFullName, setManualFullName] = useState('');
+  const [manualEmail, setManualEmail] = useState('');
   const [manualPhone, setManualPhone] = useState('');
   const [manualHostName, setManualHostName] = useState('');
   const [manualSaving, setManualSaving] = useState(false);
@@ -75,6 +77,7 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
 
   const openManualCheckInModal = () => {
     setManualFullName('');
+    setManualEmail('');
     setManualPhone('');
     setManualHostName('');
     setManualError(null);
@@ -93,6 +96,7 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
         method: 'POST',
         body: JSON.stringify({
           fullName: manualFullName.trim(),
+          email: manualEmail.trim(),
           ...(manualPhone.trim() ? { phoneNumber: manualPhone.trim() } : {}),
           hostName: manualHostName.trim(),
         }),
@@ -159,7 +163,7 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
             <Search className="w-4 h-4 text-[#94A3B8] flex-shrink-0" />
             <input
               type="text"
-              placeholder="Search visitor name, phone, or who they came to see..."
+              placeholder="Search visitor name, email, phone, or who they came to see..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full text-sm text-[#111827] placeholder:text-[#94A3B8] focus:outline-none"
@@ -273,6 +277,11 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
                     >
                       {item.visitor.fullName}
                     </Link>
+                    {item.visitor.email && (
+                      <div className="text-xs text-[#475569] break-all mt-0.5">
+                        {item.visitor.email}
+                      </div>
+                    )}
                     <div className="font-mono text-xs text-[#6B7A8C] mt-0.5">
                       {item.visitor.phoneNumber || 'No phone'}
                     </div>
@@ -345,7 +354,7 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
             <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[10.5px] uppercase tracking-wider font-semibold">
               <tr>
                 <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Visitor</th>
-                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Phone</th>
+                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Email &amp; Phone</th>
                 <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Here To See</th>
                 <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Day &amp; Date</th>
                 <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Time In</th>
@@ -378,8 +387,15 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
                         {item.visitor.fullName}
                       </Link>
                     </td>
-                    <td className="px-3 xl:px-4 py-3 font-mono text-xs whitespace-nowrap">
-                      {item.visitor.phoneNumber || '—'}
+                    <td className="px-3 xl:px-4 py-3 max-w-[200px]">
+                      <div className="text-xs text-[#1F2937] break-all">
+                        {item.visitor.email || '—'}
+                      </div>
+                      {item.visitor.phoneNumber && (
+                        <div className="font-mono text-[11px] text-[#6B7A8C] whitespace-nowrap mt-0.5">
+                          {item.visitor.phoneNumber}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 xl:px-4 py-3 text-[#1F2937] max-w-[150px] break-words">
                       {item.hostName || '—'}
@@ -426,7 +442,7 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
       <Modal
         open={showManualModal}
         title="Manual Clock In"
-        subtitle="Full Name and who they are here to see are required. Phone number is optional and works for both new and returning visitors."
+        subtitle="Full Name, Email Address, and who they are here to see are required. Phone number is optional."
         onClose={() => setShowManualModal(false)}
       >
         {manualError && (
@@ -444,6 +460,15 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
             placeholder="e.g. Adebayo Ogunlesi"
             value={manualFullName}
             onChange={(e) => setManualFullName(e.target.value)}
+          />
+
+          <Input
+            label="Email Address"
+            type="email"
+            required
+            placeholder="e.g. adebayo@example.com"
+            value={manualEmail}
+            onChange={(e) => setManualEmail(e.target.value)}
           />
 
           <Input

@@ -26,6 +26,7 @@ export default function SecurityDeskPage() {
   // Sign In Visitor popup modal
   const [showSignInModal, setShowSignInModal] = useState(false);
   const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [hostName, setHostName] = useState('');
   const [saving, setSaving] = useState(false);
@@ -61,6 +62,7 @@ export default function SecurityDeskPage() {
 
   const openSignInModal = () => {
     setFullName('');
+    setEmail('');
     setPhoneNumber('');
     setHostName('');
     setModalError(null);
@@ -78,6 +80,7 @@ export default function SecurityDeskPage() {
         method: 'POST',
         body: JSON.stringify({
           fullName: fullName.trim(),
+          email: email.trim(),
           ...(phoneNumber.trim() ? { phoneNumber: phoneNumber.trim() } : {}),
           hostName: hostName.trim(),
         }),
@@ -252,7 +255,7 @@ export default function SecurityDeskPage() {
       <Modal
         open={showSignInModal}
         title="Clock In Visitor"
-        subtitle="Full Name and who they are here to see are required. Phone number is optional and works for both new and returning visitors."
+        subtitle="Full Name, Email Address, and who they are here to see are required. Phone number is optional."
         onClose={() => setShowSignInModal(false)}
       >
         {modalError && (
@@ -270,6 +273,15 @@ export default function SecurityDeskPage() {
             placeholder="e.g. Adebayo Ogunlesi"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
+          />
+
+          <Input
+            label="Email Address"
+            type="email"
+            required
+            placeholder="e.g. adebayo@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
           />
 
           <Input

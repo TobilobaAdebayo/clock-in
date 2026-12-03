@@ -11,6 +11,7 @@ interface ProfileData {
   visitor: {
     id: string;
     fullName: string;
+    email?: string | null;
     phoneNumber: string | null;
     createdAt: string;
   };
@@ -87,7 +88,10 @@ export function VisitorDetailView({ basePath }: { basePath: '/staff' | '/super-a
               <Badge tone="neutral">Clocked Out</Badge>
             )}
           </div>
-          <div className="text-sm font-mono text-[#475569] mt-1">
+          <div className="text-sm text-[#1F2937] mt-1.5 break-all">
+            {profile.visitor.email || 'Email not provided'}
+          </div>
+          <div className="text-sm font-mono text-[#475569] mt-0.5">
             {profile.visitor.phoneNumber || 'Phone not provided'}
           </div>
           <div className="text-xs text-[#6B7A8C] mt-1">

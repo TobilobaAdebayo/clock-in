@@ -10,6 +10,7 @@ export interface AttendanceExportRow {
   checkOut: Date | null;
   visitor: {
     fullName: string;
+    email?: string | null;
     phoneNumber: string | null;
   };
 }
@@ -33,6 +34,7 @@ export class ExcelReportBuilder {
     worksheet.columns = [
       { header: 'S/N', key: 'sn', width: 8 },
       { header: 'Visitor Name', key: 'visitorName', width: 24 },
+      { header: 'Email Address', key: 'email', width: 28 },
       { header: 'Phone Number', key: 'phoneNumber', width: 18 },
       { header: 'Here To See', key: 'hostName', width: 24 },
       { header: 'Attendance Date', key: 'attendanceDate', width: 18 },
@@ -89,6 +91,7 @@ export class ExcelReportBuilder {
     const row = worksheet.addRow({
       sn: serialNumber,
       visitorName: record.visitor.fullName,
+      email: record.visitor.email || '—',
       phoneNumber: record.visitor.phoneNumber || '—',
       hostName: record.hostName || '—',
       attendanceDate: dateFormatted,

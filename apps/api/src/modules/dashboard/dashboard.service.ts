@@ -25,6 +25,7 @@ export interface DashboardSummary {
     visitor: {
       id: string;
       fullName: string;
+      email: string | null;
       phoneNumber: string | null;
     };
   }>;
@@ -94,6 +95,7 @@ export class DashboardService {
               select: {
                 id: true,
                 fullName: true,
+                email: true,
                 phoneNumber: true,
               },
             },

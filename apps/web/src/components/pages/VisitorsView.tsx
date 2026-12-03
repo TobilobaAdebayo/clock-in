@@ -174,7 +174,7 @@ function VisitorsDirectoryContent() {
             <Search className="w-4 h-4 text-[#94A3B8] flex-shrink-0" />
             <input
               type="text"
-              placeholder="Search by visitor name or phone number..."
+              placeholder="Search by visitor name, email, or phone number..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full text-sm text-[#111827] placeholder:text-[#94A3B8] focus:outline-none"
@@ -308,6 +308,11 @@ function VisitorsDirectoryContent() {
                     >
                       {visitor.fullName}
                     </button>
+                    {visitor.email && (
+                      <div className="text-xs text-[#475569] break-all mt-0.5">
+                        {visitor.email}
+                      </div>
+                    )}
                     <div className="font-mono text-xs text-[#6B7A8C] mt-0.5">
                       {visitor.phoneNumber || 'No phone'}
                     </div>
@@ -357,30 +362,31 @@ function VisitorsDirectoryContent() {
           <table className="w-full text-left text-sm text-[#475569]">
             <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[11px] uppercase tracking-wider font-semibold">
               <tr>
-                <th className="px-6 py-4 whitespace-nowrap">Visitor Name</th>
-                <th className="px-6 py-4 whitespace-nowrap">Phone Number</th>
-                <th className="px-6 py-4 whitespace-nowrap">Session Status</th>
-                <th className="px-6 py-4 whitespace-nowrap">Registered On</th>
-                <th className="px-6 py-4 whitespace-nowrap text-right">Profile</th>
+                <th className="px-5 py-4 whitespace-nowrap">Visitor Name</th>
+                <th className="px-5 py-4 whitespace-nowrap">Email Address</th>
+                <th className="px-5 py-4 whitespace-nowrap">Phone Number</th>
+                <th className="px-5 py-4 whitespace-nowrap">Session Status</th>
+                <th className="px-5 py-4 whitespace-nowrap">Registered On</th>
+                <th className="px-5 py-4 whitespace-nowrap text-right">Profile</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEF2F6]">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-[#6B7A8C]">
+                  <td colSpan={6} className="px-6 py-8 text-center text-[#6B7A8C]">
                     Loading visitors...
                   </td>
                 </tr>
               ) : displayedVisitors.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-[#6B7A8C]">
+                  <td colSpan={6} className="px-6 py-8 text-center text-[#6B7A8C]">
                     No visitors found.
                   </td>
                 </tr>
               ) : (
                 displayedVisitors.map((visitor) => (
                   <tr key={visitor.id} className="hover:bg-[#F9FBFC] transition">
-                    <td className="px-6 py-4 font-semibold text-[#111827] whitespace-nowrap">
+                    <td className="px-5 py-4 font-semibold text-[#111827] whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => openVisitorPopup(visitor.id)}
@@ -389,10 +395,13 @@ function VisitorsDirectoryContent() {
                         {visitor.fullName}
                       </button>
                     </td>
-                    <td className="px-6 py-4 font-mono text-xs whitespace-nowrap">
+                    <td className="px-5 py-4 text-xs text-[#1F2937] break-all max-w-[220px]">
+                      {visitor.email || '—'}
+                    </td>
+                    <td className="px-5 py-4 font-mono text-xs whitespace-nowrap">
                       {visitor.phoneNumber || '—'}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-5 py-4 whitespace-nowrap">
                       {visitor.hasActiveSession ? (
                         <div className="flex flex-col items-start gap-0.5">
                           <Badge tone="success">
