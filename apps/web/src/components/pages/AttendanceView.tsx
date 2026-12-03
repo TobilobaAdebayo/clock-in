@@ -254,7 +254,95 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile Stacked Cards (no horizontal scrolling; Action button always fully visible) */}
+        <div className="md:hidden divide-y divide-[#EEF2F6]">
+          {loading ? (
+            <div className="px-4 py-8 text-center text-sm text-[#6B7A8C]">
+              Loading attendance records...
+            </div>
+          ) : records.length === 0 ? (
+            <div className="px-4 py-8 text-center text-sm text-[#6B7A8C]">
+              No matching attendance records found.
+            </div>
+          ) : (
+            records.map((item) => (
+              <div key={item.id} className="p-4 space-y-3 bg-white">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link
+                      href={`${basePath}/visitors/${item.visitor.id}`}
+                      className="font-semibold text-[#111827] hover:text-[#34526E] text-sm block break-words"
+                    >
+                      {item.visitor.fullName}
+                    </Link>
+                    <div className="font-mono text-xs text-[#6B7A8C] mt-0.5">
+                      {item.visitor.phoneNumber || 'No phone'}
+                    </div>
+                  </div>
+                  <div className="flex-shrink-0">
+                    {item.checkOut ? (
+                      <Badge tone="neutral">Clocked Out</Badge>
+                    ) : (
+                      <Badge tone="success">Active</Badge>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs pt-2 border-t border-[#F1F5F9]">
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7A8C]">
+                      Here To See
+                    </div>
+                    <div className="text-[#1F2937] font-medium mt-0.5 break-words">
+                      {item.hostName || '—'}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7A8C]">
+                      Day &amp; Date
+                    </div>
+                    <div className="text-[#1F2937] font-medium mt-0.5">
+                      {formatDayAndDate(item.checkIn)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7A8C]">
+                      Time In
+                    </div>
+                    <div className="text-[#475569] mt-0.5">{formatTime(item.checkIn)}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7A8C]">
+                      Time Out
+                    </div>
+                    <div className="text-[#475569] mt-0.5">
+                      {item.checkOut ? formatTime(item.checkOut) : '—'}
+                    </div>
+                  </div>
+                </div>
+
+                {!item.checkOut && showManualCheckIn && (
+                  <div className="pt-2 border-t border-[#F1F5F9]">
+                    <Button
+                      type="button"
+                      variant="warning"
+                      size="sm"
+                      className="w-full min-h-[40px]"
+                      isLoading={clockingOutId === item.id}
+                      onClick={() => handleManualClockOut(item)}
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      {clockingOutId === item.id ? 'Clocking Out...' : 'Clock Out'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm text-[#475569]">
             <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[11px] uppercase tracking-wider font-semibold">
               <tr>

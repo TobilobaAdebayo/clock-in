@@ -51,7 +51,7 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-[#F7F9FB]">
+    <div className="min-h-screen flex flex-col md:flex-row bg-[#F7F9FB] overflow-x-hidden">
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar sectionLabel="Dare Adeboye Innovation Hub · Super Admin" />

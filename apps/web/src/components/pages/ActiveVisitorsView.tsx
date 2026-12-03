@@ -173,13 +173,74 @@ export function ActiveVisitorsView({ basePath }: { basePath: '/staff' | '/super-
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="px-6 py-3.5 border-b border-[#E6ECF2] bg-[#F9FBFC] flex items-center justify-between text-xs text-[#6B7A8C]">
+        <div className="px-4 sm:px-6 py-3.5 border-b border-[#E6ECF2] bg-[#F9FBFC] flex items-center justify-between text-xs text-[#6B7A8C]">
           <span>
             Currently Signed In: <strong className="text-[#111827]">{filteredActive.length}</strong>
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Stacked Cards */}
+        <div className="md:hidden divide-y divide-[#EEF2F6]">
+          {loading && activeList.length === 0 ? (
+            <div className="px-4 py-8 text-center text-sm text-[#6B7A8C]">
+              Loading active visitors...
+            </div>
+          ) : filteredActive.length === 0 ? (
+            <div className="px-4 py-8 text-center text-sm text-[#6B7A8C]">
+              No active visitors match your filter.
+            </div>
+          ) : (
+            filteredActive.map((item) => (
+              <div key={item.id} className="p-4 space-y-3 bg-white">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link
+                      href={`${basePath}/visitors/${item.visitor.id}`}
+                      className="font-semibold text-[#111827] hover:text-[#34526E] text-sm block break-words"
+                    >
+                      {item.visitor.fullName}
+                    </Link>
+                    <div className="font-mono text-xs text-[#6B7A8C] mt-0.5">
+                      {item.visitor.phoneNumber || 'No phone'}
+                    </div>
+                  </div>
+                  <Badge tone="success">{formatTime(item.checkIn)}</Badge>
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs pt-2 border-t border-[#F1F5F9]">
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7A8C]">
+                      Here To See
+                    </div>
+                    <div className="text-[#1F2937] font-medium mt-0.5 break-words">
+                      {item.hostName || '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7A8C]">
+                      Clock-In Day
+                    </div>
+                    <div className="text-[#1F2937] font-medium mt-0.5">
+                      {formatDayAndDate(item.checkIn)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-[#F1F5F9]">
+                  <Link
+                    href={`${basePath}/visitors/${item.visitor.id}`}
+                    className="w-full inline-flex items-center justify-center px-3 py-2 rounded-lg text-xs font-medium bg-white border border-[#DCE3EB] hover:bg-[#F7F9FB] text-[#374151] transition"
+                  >
+                    View Profile
+                  </Link>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm text-[#475569]">
             <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[11px] uppercase tracking-wider font-semibold">
               <tr>

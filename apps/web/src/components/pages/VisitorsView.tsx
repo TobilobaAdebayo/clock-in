@@ -290,7 +290,70 @@ function VisitorsDirectoryContent() {
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile Stacked Cards */}
+        <div className="md:hidden divide-y divide-[#EEF2F6]">
+          {loading ? (
+            <div className="px-4 py-8 text-center text-sm text-[#6B7A8C]">Loading visitors...</div>
+          ) : displayedVisitors.length === 0 ? (
+            <div className="px-4 py-8 text-center text-sm text-[#6B7A8C]">No visitors found.</div>
+          ) : (
+            displayedVisitors.map((visitor) => (
+              <div key={visitor.id} className="p-4 space-y-3 bg-white">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => openVisitorPopup(visitor.id)}
+                      className="font-semibold text-[#111827] hover:text-[#34526E] text-sm text-left block break-words"
+                    >
+                      {visitor.fullName}
+                    </button>
+                    <div className="font-mono text-xs text-[#6B7A8C] mt-0.5">
+                      {visitor.phoneNumber || 'No phone'}
+                    </div>
+                  </div>
+                  <div className="flex-shrink-0">
+                    {visitor.hasActiveSession ? (
+                      <Badge tone="success">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5" />
+                        Active
+                      </Badge>
+                    ) : (
+                      <Badge tone="neutral">Clocked Out</Badge>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#F1F5F9] text-xs">
+                  <div className="text-[#6B7A8C] min-w-0">
+                    {visitor.hasActiveSession && visitor.activeSession?.checkIn ? (
+                      <div className="text-[#1F2937] font-medium break-words">
+                        In at {formatTime(visitor.activeSession.checkIn)}
+                        {visitor.activeSession.hostName
+                          ? ` · ${visitor.activeSession.hostName}`
+                          : ''}
+                      </div>
+                    ) : (
+                      <div>Registered {formatShortDayAndDate(visitor.createdAt)}</div>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openVisitorPopup(visitor.id)}
+                    className="flex-shrink-0"
+                  >
+                    View
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm text-[#475569]">
             <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[11px] uppercase tracking-wider font-semibold">
               <tr>
@@ -456,7 +519,47 @@ function VisitorsDirectoryContent() {
               <div className="px-4 py-2.5 bg-[#F9FBFC] border-b border-[#E6ECF2] text-xs font-semibold text-[#111827]">
                 Recent Attendance History
               </div>
-              <div className="overflow-x-auto">
+
+              {/* Mobile Stacked History inside Modal */}
+              <div className="sm:hidden divide-y divide-[#EEF2F6]">
+                {modalHistory.length === 0 ? (
+                  <div className="px-4 py-5 text-center text-xs text-[#6B7A8C]">
+                    No attendance records yet.
+                  </div>
+                ) : (
+                  modalHistory.map((record) => (
+                    <div key={record.id} className="p-3.5 space-y-2 text-xs bg-white">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#111827]">
+                          {formatDayAndDate(record.checkIn)}
+                        </span>
+                        {record.checkOut ? (
+                          <Badge tone="neutral">Clocked Out</Badge>
+                        ) : (
+                          <Badge tone="success">Active</Badge>
+                        )}
+                      </div>
+                      <div className="text-[#1F2937] break-words">
+                        <span className="text-[#6B7A8C]">Here To See: </span>
+                        {record.hostName || '—'}
+                      </div>
+                      <div className="flex items-center gap-4 text-[#475569]">
+                        <span>
+                          <span className="text-[#6B7A8C]">In: </span>
+                          {formatTime(record.checkIn)}
+                        </span>
+                        <span>
+                          <span className="text-[#6B7A8C]">Out: </span>
+                          {record.checkOut ? formatTime(record.checkOut) : '—'}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Desktop Table inside Modal */}
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full text-left text-xs text-[#475569]">
                   <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[10px] uppercase tracking-wider font-semibold">
                     <tr>

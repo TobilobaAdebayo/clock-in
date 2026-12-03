@@ -297,7 +297,91 @@ export default function StaffAccountsPage() {
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile & Tablet Stacked Cards (full details + all actions visible without scrolling) */}
+        <div className="lg:hidden divide-y divide-[#EEF2F6]">
+          {loading ? (
+            <div className="px-4 py-8 text-center text-sm text-[#6B7A8C]">
+              Loading staff accounts...
+            </div>
+          ) : filteredStaff.length === 0 ? (
+            <div className="px-4 py-8 text-center text-sm text-[#6B7A8C]">
+              No staff accounts found.
+            </div>
+          ) : (
+            filteredStaff.map((s) => (
+              <div key={s.id} className="p-4 space-y-3 bg-white">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#111827] text-sm break-words">
+                      {s.fullName}
+                    </div>
+                    <div className="text-xs text-[#6B7A8C] break-all mt-0.5">{s.email}</div>
+                  </div>
+                  <div className="flex-shrink-0">
+                    <Badge tone={s.isActive ? 'success' : 'danger'}>
+                      {s.isActive ? 'Active' : 'Deactivated'}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs pt-2 border-t border-[#F1F5F9]">
+                  <Badge
+                    tone={
+                      s.role === 'SUPER_ADMIN'
+                        ? 'info'
+                        : s.role === 'SECURITY'
+                        ? 'warning'
+                        : 'neutral'
+                    }
+                  >
+                    {s.role.replace('_', ' ')}
+                  </Badge>
+                  <Badge tone={s.twoFactorEnabled ? 'success' : 'neutral'}>
+                    2FA: {s.twoFactorEnabled ? 'Enabled' : 'Off'}
+                  </Badge>
+                  <span className="text-[#6B7A8C] ml-auto">
+                    {formatShortDayAndDate(s.createdAt)}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openEditModal(s)}
+                    className="flex-1 min-w-[80px]"
+                  >
+                    Edit
+                  </Button>
+                  {s.twoFactorEnabled && (
+                    <Button
+                      type="button"
+                      variant="warning"
+                      size="sm"
+                      onClick={() => resetTwoFactor(s)}
+                      className="flex-1 min-w-[96px]"
+                    >
+                      Reset 2FA
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant={s.isActive ? 'danger' : 'primary'}
+                    size="sm"
+                    onClick={() => toggleStatus(s)}
+                    className="flex-1 min-w-[96px]"
+                  >
+                    {s.isActive ? 'Deactivate' : 'Activate'}
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left text-sm text-[#475569]">
             <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[11px] uppercase tracking-wider font-semibold">
               <tr>

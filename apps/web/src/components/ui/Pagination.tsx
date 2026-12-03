@@ -18,7 +18,7 @@ export function Pagination({
   onPageChange,
 }: PaginationProps) {
   return (
-    <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+    <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-slate-500">
       <div>
         Page <span className="font-semibold text-slate-700">{page}</span> of{' '}
         <span className="font-semibold text-slate-700">{Math.max(1, totalPages)}</span> ({total}{' '}

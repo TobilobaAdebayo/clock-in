@@ -165,7 +165,71 @@ export default function SuperAdminAuditLogsPage() {
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile Stacked Cards */}
+        <div className="md:hidden divide-y divide-[#EEF2F6]">
+          {loading ? (
+            <div className="px-4 py-8 text-center text-sm text-[#6B7A8C]">
+              Loading audit logs...
+            </div>
+          ) : filteredLogs.length === 0 ? (
+            <div className="px-4 py-8 text-center text-sm text-[#6B7A8C]">
+              No audit records found.
+            </div>
+          ) : (
+            filteredLogs.map((log) => {
+              const isExpanded = expandedId === log.id;
+              return (
+                <div key={log.id} className="p-4 space-y-3 bg-white">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[#111827] text-sm break-words">
+                        {log.actor?.fullName || 'System'}
+                      </div>
+                      <div className="text-xs text-[#6B7A8C] break-all">{log.actor?.email}</div>
+                      <div className="text-[11px] font-mono text-[#6B7A8C] mt-1">
+                        {new Date(log.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setExpandedId(isExpanded ? null : log.id)}
+                      className="flex-shrink-0"
+                    >
+                      {isExpanded ? 'Hide' : 'View'}
+                    </Button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
+                    <Badge tone="neutral">{log.action}</Badge>
+                    <Badge tone="info">{log.recordType}</Badge>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="space-y-3 pt-2 text-xs font-mono">
+                      <div className="p-3 bg-[#F7F9FB] rounded-xl border border-[#E6ECF2]">
+                        <div className="font-bold text-red-600 mb-1">Previous</div>
+                        <pre className="overflow-x-auto text-[#475569] whitespace-pre-wrap break-all">
+                          {log.oldValues ? JSON.stringify(log.oldValues, null, 2) : 'None'}
+                        </pre>
+                      </div>
+                      <div className="p-3 bg-[#F7F9FB] rounded-xl border border-[#E6ECF2]">
+                        <div className="font-bold text-emerald-700 mb-1">Updated</div>
+                        <pre className="overflow-x-auto text-[#475569] whitespace-pre-wrap break-all">
+                          {log.newValues ? JSON.stringify(log.newValues, null, 2) : 'None'}
+                        </pre>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm text-[#475569]">
             <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[11px] uppercase tracking-wider font-semibold">
               <tr>

@@ -124,11 +124,61 @@ export function VisitorDetailView({ basePath }: { basePath: '/staff' | '/super-a
       </div>
 
       <Card className="overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E6ECF2]">
+        <div className="px-4 sm:px-6 py-4 border-b border-[#E6ECF2]">
           <h2 className="text-base font-bold text-[#111827]">Attendance History</h2>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Stacked Cards */}
+        <div className="md:hidden divide-y divide-[#EEF2F6]">
+          {history.length === 0 ? (
+            <div className="px-4 py-8 text-center text-sm text-[#6B7A8C]">
+              No attendance records for this visitor yet.
+            </div>
+          ) : (
+            history.map((record) => (
+              <div key={record.id} className="p-4 space-y-2.5 bg-white text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#111827] text-sm">
+                    {formatDayAndDate(record.checkIn)}
+                  </span>
+                  {record.checkOut ? (
+                    <Badge tone="neutral">Clocked Out</Badge>
+                  ) : (
+                    <Badge tone="success">Active</Badge>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-2 border-t border-[#F1F5F9]">
+                  <div className="col-span-2 min-w-0">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7A8C]">
+                      Here To See
+                    </div>
+                    <div className="text-[#1F2937] font-medium mt-0.5 break-words">
+                      {record.hostName || '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7A8C]">
+                      Time In
+                    </div>
+                    <div className="text-[#475569] mt-0.5">{formatTime(record.checkIn)}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7A8C]">
+                      Time Out
+                    </div>
+                    <div className="text-[#475569] mt-0.5">
+                      {record.checkOut ? formatTime(record.checkOut) : '—'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm text-[#475569]">
             <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[11px] uppercase tracking-wider font-semibold">
               <tr>
