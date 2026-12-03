@@ -49,6 +49,7 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
 
   const showManualCheckIn =
     user?.role === 'RECEPTIONIST' || user?.role === 'SUPER_ADMIN';
+  const showActionColumn = basePath !== '/super-admin' && showManualCheckIn;
 
   const fetchAttendance = async () => {
     try {
@@ -328,7 +329,7 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
                   </div>
                 </div>
 
-                {!item.checkOut && showManualCheckIn && (
+                {!item.checkOut && showActionColumn && (
                   <div className="pt-2 border-t border-[#F1F5F9]">
                     <Button
                       type="button"
@@ -348,38 +349,46 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
           )}
         </div>
 
-        {/* Laptop & Desktop Table (fits full width without horizontal scroll) */}
+        {/* Laptop & Desktop Table (centered headings and aligned data, fits full width without scroll) */}
         <div className="hidden lg:block">
-          <table className="w-full text-left text-[13px] text-[#475569]">
+          <table className="w-full text-center text-[13px] text-[#475569]">
             <thead className="bg-[#F9FBFC] border-b border-[#E6ECF2] text-[#6B7A8C] text-[10.5px] uppercase tracking-wider font-semibold">
               <tr>
-                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Visitor</th>
-                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Email &amp; Phone</th>
-                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Here To See</th>
-                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Day &amp; Date</th>
-                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Time In</th>
-                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Time Out</th>
-                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap">Status</th>
-                <th className="px-3 xl:px-4 py-3.5 whitespace-nowrap text-right">Action</th>
+                <th className="px-3 xl:px-4 py-3.5 text-center whitespace-nowrap">Visitor</th>
+                <th className="px-3 xl:px-4 py-3.5 text-center whitespace-nowrap">Email &amp; Phone</th>
+                <th className="px-3 xl:px-4 py-3.5 text-center whitespace-nowrap">Here To See</th>
+                <th className="px-3 xl:px-4 py-3.5 text-center whitespace-nowrap">Day &amp; Date</th>
+                <th className="px-3 xl:px-4 py-3.5 text-center whitespace-nowrap">Time In</th>
+                <th className="px-3 xl:px-4 py-3.5 text-center whitespace-nowrap">Time Out</th>
+                <th className="px-3 xl:px-4 py-3.5 text-center whitespace-nowrap">Status</th>
+                {showActionColumn && (
+                  <th className="px-3 xl:px-4 py-3.5 text-center whitespace-nowrap">Action</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEF2F6]">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-[#6B7A8C]">
+                  <td
+                    colSpan={showActionColumn ? 8 : 7}
+                    className="px-4 py-8 text-center text-[#6B7A8C]"
+                  >
                     Loading attendance records...
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-[#6B7A8C]">
+                  <td
+                    colSpan={showActionColumn ? 8 : 7}
+                    className="px-4 py-8 text-center text-[#6B7A8C]"
+                  >
                     No matching attendance records found.
                   </td>
                 </tr>
               ) : (
                 records.map((item) => (
                   <tr key={item.id} className="hover:bg-[#F9FBFC] transition">
-                    <td className="px-3 xl:px-4 py-3 font-semibold text-[#111827] max-w-[160px] break-words">
+                    <td className="px-3 xl:px-4 py-3 text-center align-middle font-semibold text-[#111827] max-w-[160px] break-words">
                       <Link
                         href={`${basePath}/visitors/${item.visitor.id}`}
                         className="hover:text-[#34526E]"
@@ -387,7 +396,7 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
                         {item.visitor.fullName}
                       </Link>
                     </td>
-                    <td className="px-3 xl:px-4 py-3 max-w-[200px]">
+                    <td className="px-3 xl:px-4 py-3 text-center align-middle max-w-[210px]">
                       <div className="text-xs text-[#1F2937] break-all">
                         {item.visitor.email || '—'}
                       </div>
@@ -397,39 +406,47 @@ export function AttendanceView({ basePath }: { basePath: '/staff' | '/super-admi
                         </div>
                       )}
                     </td>
-                    <td className="px-3 xl:px-4 py-3 text-[#1F2937] max-w-[150px] break-words">
+                    <td className="px-3 xl:px-4 py-3 text-center align-middle text-[#1F2937] max-w-[150px] break-words">
                       {item.hostName || '—'}
                     </td>
-                    <td className="px-3 xl:px-4 py-3 font-medium text-[#1F2937] whitespace-nowrap">
+                    <td className="px-3 xl:px-4 py-3 text-center align-middle font-medium text-[#1F2937] whitespace-nowrap">
                       {formatDayAndDate(item.checkIn)}
                     </td>
-                    <td className="px-3 xl:px-4 py-3 whitespace-nowrap">{formatTime(item.checkIn)}</td>
-                    <td className="px-3 xl:px-4 py-3 whitespace-nowrap">
+                    <td className="px-3 xl:px-4 py-3 text-center align-middle whitespace-nowrap">
+                      {formatTime(item.checkIn)}
+                    </td>
+                    <td className="px-3 xl:px-4 py-3 text-center align-middle whitespace-nowrap">
                       {item.checkOut ? formatTime(item.checkOut) : '—'}
                     </td>
-                    <td className="px-3 xl:px-4 py-3 whitespace-nowrap">
-                      {item.checkOut ? (
-                        <Badge tone="neutral">Clocked Out</Badge>
-                      ) : (
-                        <Badge tone="success">Active</Badge>
-                      )}
+                    <td className="px-3 xl:px-4 py-3 text-center align-middle whitespace-nowrap">
+                      <div className="inline-flex justify-center">
+                        {item.checkOut ? (
+                          <Badge tone="neutral">Clocked Out</Badge>
+                        ) : (
+                          <Badge tone="success">Active</Badge>
+                        )}
+                      </div>
                     </td>
-                    <td className="px-3 xl:px-4 py-3 whitespace-nowrap text-right">
-                      {!item.checkOut && showManualCheckIn ? (
-                        <Button
-                          type="button"
-                          variant="warning"
-                          size="sm"
-                          isLoading={clockingOutId === item.id}
-                          onClick={() => handleManualClockOut(item)}
-                        >
-                          <LogOut className="w-3.5 h-3.5" />
-                          {clockingOutId === item.id ? 'Clocking Out...' : 'Clock Out'}
-                        </Button>
-                      ) : (
-                        <span className="text-xs text-[#94A3B8]">—</span>
-                      )}
-                    </td>
+                    {showActionColumn && (
+                      <td className="px-3 xl:px-4 py-3 text-center align-middle whitespace-nowrap">
+                        {!item.checkOut ? (
+                          <div className="inline-flex justify-center">
+                            <Button
+                              type="button"
+                              variant="warning"
+                              size="sm"
+                              isLoading={clockingOutId === item.id}
+                              onClick={() => handleManualClockOut(item)}
+                            >
+                              <LogOut className="w-3.5 h-3.5" />
+                              {clockingOutId === item.id ? 'Clocking Out...' : 'Clock Out'}
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-[#94A3B8]">—</span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
